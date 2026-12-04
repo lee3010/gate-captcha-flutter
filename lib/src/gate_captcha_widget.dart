@@ -1,0 +1,395 @@
+import 'package:flutter/material.dart';
+
+import 'gate_captcha_client.dart';
+import 'gate_captcha_theme.dart';
+import 'gate_captcha_transport.dart';
+import 'models.dart';
+import 'slider_track_painter.dart';
+
+/// Full-screen-or-embedded puzzle slider captcha. By default it talks to
+/// GateCaptcha directly over HTTP via [GateCaptchaClient] (pass [captchaId]
+/// + [baseUrl]) - fine when the device can reach GateCaptcha directly. If
+/// GateCaptcha itself isn't internet-reachable (e.g. it only accepts calls
+/// from the host app's own backend), pass a custom [transport] instead that
+/// routes these two calls however the host app already talks to its backend;
+/// [captchaId]/[baseUrl] are then unused.
+///
+/// Either way, on a successful solve [onVerified] is called with a one-time
+/// `captchaToken` - the host app sends that token to its *own* backend,
+/// which re-validates it server-to-server with GateCaptcha before trusting
+/// it. This widget alone is a UI, not a security boundary.
+class GateCaptchaWidget extends StatefulWidget {
+  final String? captchaId;
+  final String? baseUrl;
+
+  /// Android package name or iOS bundle id, sent so a key locked to allowed
+  /// apps accepts this app. Unused when [transport] is given.
+  final String? appId;
+  final GateCaptchaTransport? transport;
+  final ValueChanged<String> onVerified;
+  final VoidCallback? onFailed;
+  final GateCaptchaTheme theme;
+  final double trackHeight;
+  final String failedText;
+  final String successText;
+
+  /// Skips this widget's own initial fetch-and-spin when the host app
+  /// already fetched the first puzzle itself (e.g. to show a lightweight
+  /// "verifying" state before the puzzle card even appears, rather than a
+  /// spinner inside an already-visible card). Leave null to have the widget
+  /// fetch its own first puzzle as usual.
+  final PuzzleChallenge? initialChallenge;
+
+  GateCaptchaWidget({
+    super.key,
+    this.captchaId,
+    this.baseUrl,
+    this.appId,
+    this.transport,
+    required this.onVerified,
+    this.onFailed,
+    GateCaptchaTheme? theme,
+    this.trackHeight = 48,
+    this.failedText = 'Not quite - try again',
+    this.successText = 'Verified',
+    this.initialChallenge,
+  })  : assert(
+          transport != null || (captchaId != null && baseUrl != null),
+          'Provide either `transport`, or both `captchaId` and `baseUrl`.',
+        ),
+        theme = theme ?? const GateCaptchaTheme();
+
+  @override
+  State<GateCaptchaWidget> createState() => GateCaptchaWidgetState();
+}
+
+/// Public so a host app can reload the puzzle from outside - e.g. a refresh
+/// button placed next to its own title text, rather than the fixed in-image
+/// overlay this widget used to draw itself. Attach a
+/// `GlobalKey<GateCaptchaWidgetState>` to the widget's `key:` and call
+/// `.reload()` on it.
+class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
+  late final GateCaptchaTransport _transport = widget.transport ??
+      GateCaptchaClient(
+        captchaId: widget.captchaId!,
+        baseUrl: widget.baseUrl!,
+        appId: widget.appId,
+      );
+
+  PuzzleChallenge? _challenge;
+  String? _loadError;
+  bool _loading = true;
+  bool _verifying = false;
+
+  double _progress = 0;
+  SliderTrackState _trackState = SliderTrackState.idle;
+  DateTime? _dragStartTime;
+  final List<DragPoint> _dragTrail = [];
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialChallenge != null) {
+      _challenge = widget.initialChallenge;
+      _loading = false;
+    } else {
+      _loadChallenge();
+    }
+  }
+
+  /// Fetches a fresh puzzle, discarding any in-progress drag. Safe to call
+  /// while idle; ignored while a verify attempt is in flight.
+  Future<void> reload() async {
+    if (_verifying) return;
+    await _loadChallenge();
+  }
+
+  Future<void> _loadChallenge() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+      _progress = 0;
+      _trackState = SliderTrackState.idle;
+      _dragTrail.clear();
+    });
+
+    try {
+      final challenge = await _transport.fetchChallenge();
+      if (!mounted) return;
+      setState(() {
+        _challenge = challenge;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = 'Could not load the puzzle. Check your connection.';
+        _loading = false;
+      });
+    }
+  }
+
+  double _canvasOffsetRange(PuzzleChallenge c) =>
+      (c.canvasWidth - c.pieceWidth).toDouble();
+
+  void _onDragStart(DragStartDetails details) {
+    if (_verifying || _trackState != SliderTrackState.idle) return;
+    _dragStartTime = DateTime.now();
+    _dragTrail
+      ..clear()
+      ..add(const DragPoint(0, 0));
+  }
+
+  void _onDragUpdate(DragUpdateDetails details, double trackWidth) {
+    if (_verifying || _challenge == null || _dragStartTime == null) return;
+    final delta = details.primaryDelta ?? 0;
+    final next = (_progress + (delta / trackWidth)).clamp(0.0, 1.0);
+    final canvasX = next * _canvasOffsetRange(_challenge!);
+    final elapsedMs =
+        DateTime.now().difference(_dragStartTime!).inMilliseconds.toDouble();
+    setState(() => _progress = next);
+    _dragTrail.add(DragPoint(canvasX, elapsedMs));
+  }
+
+  Future<void> _onDragEnd(DragEndDetails details) async {
+    if (_verifying || _challenge == null || _dragStartTime == null) return;
+    final challenge = _challenge!;
+    final offsetX = _progress * _canvasOffsetRange(challenge);
+
+    setState(() => _verifying = true);
+    PuzzleVerifyResult? result;
+    try {
+      result = await _transport.verify(
+        challengeId: challenge.challengeId,
+        offsetX: offsetX,
+        dragTrail: List.of(_dragTrail),
+      );
+    } catch (_) {
+      result = null;
+    }
+
+    if (!mounted) return;
+    // Reset immediately so the handle isn't still showing a "busy" state
+    // while the failure flash plays and the next puzzle loads in the
+    // background - those have their own state (trackState/image swap).
+    setState(() => _verifying = false);
+
+    if (result != null && result.success && result.captchaToken != null) {
+      setState(() => _trackState = SliderTrackState.success);
+      await Future.delayed(const Duration(milliseconds: 350));
+      if (!mounted) return;
+      widget.onVerified(result.captchaToken!);
+    } else {
+      await _handleFailure();
+    }
+  }
+
+  Future<void> _handleFailure() async {
+    setState(() => _trackState = SliderTrackState.failure);
+    widget.onFailed?.call();
+    await Future.delayed(const Duration(milliseconds: 500));
+    if (!mounted) return;
+    // The challenge was burned by the verify attempt regardless of outcome -
+    // always fetch a fresh one rather than letting the user retry the same puzzle.
+    await _loadChallenge();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading && _challenge == null) {
+      return const AspectRatio(
+        aspectRatio: 2,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (_loadError != null) {
+      return AspectRatio(
+        aspectRatio: 2,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_loadError!, textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: _loadChallenge,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final challenge = _challenge!;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final displayWidth = constraints.maxWidth;
+        final scale = displayWidth / challenge.canvasWidth;
+        final displayHeight = challenge.canvasHeight * scale;
+        final displayPieceWidth = challenge.pieceWidth * scale;
+        final displayPieceHeight = challenge.pieceHeight * scale;
+        final pieceLeft = _progress * (displayWidth - displayPieceWidth);
+        final pieceTop = challenge.pieceY * scale;
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(widget.theme.borderRadius),
+              child: SizedBox(
+                width: displayWidth,
+                height: displayHeight,
+                child: Stack(
+                  children: [
+                    Image.memory(
+                      challenge.backgroundImage,
+                      width: displayWidth,
+                      height: displayHeight,
+                      fit: BoxFit.fill,
+                      gaplessPlayback: true,
+                    ),
+                    Positioned(
+                      left: pieceLeft,
+                      top: pieceTop,
+                      child: Image.memory(
+                        challenge.pieceImage,
+                        width: displayPieceWidth,
+                        height: displayPieceHeight,
+                        gaplessPlayback: true,
+                      ),
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: _FeedbackBanner(
+                        state: _trackState,
+                        theme: widget.theme,
+                        successText: widget.successText,
+                        failedText: widget.failedText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: widget.trackHeight,
+              width: displayWidth,
+              child: GestureDetector(
+                onHorizontalDragStart: _onDragStart,
+                onHorizontalDragUpdate: (d) =>
+                    _onDragUpdate(d, displayWidth - widget.trackHeight),
+                onHorizontalDragEnd: _onDragEnd,
+                child: Stack(
+                  children: [
+                    CustomPaint(
+                      size: Size(displayWidth, widget.trackHeight),
+                      painter: SliderTrackPainter(
+                        progress: _progress,
+                        state: _trackState,
+                        theme: widget.theme,
+                        handleSize: widget.trackHeight,
+                      ),
+                    ),
+                    Positioned(
+                      left: _progress * (displayWidth - widget.trackHeight),
+                      child: _SliderHandle(
+                        size: widget.trackHeight,
+                        color: widget.theme.handleColor,
+                        iconColor: widget.theme.handleIconColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SliderHandle extends StatelessWidget {
+  final double size;
+  final Color color;
+  final Color iconColor;
+
+  const _SliderHandle({
+    required this.size,
+    required this.color,
+    required this.iconColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        boxShadow: const [
+          BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))
+        ],
+      ),
+      alignment: Alignment.center,
+      child: Icon(Icons.arrow_forward, size: size * 0.5, color: iconColor),
+    );
+  }
+}
+
+/// A GeeTest-style status bar that slides up over the bottom edge of the
+/// puzzle image on success/failure, instead of the slider handle itself
+/// changing icon. Hidden (slid fully below the image, clipped by the
+/// surrounding ClipRRect) while idle.
+class _FeedbackBanner extends StatelessWidget {
+  final SliderTrackState state;
+  final GateCaptchaTheme theme;
+  final String successText;
+  final String failedText;
+
+  const _FeedbackBanner({
+    required this.state,
+    required this.theme,
+    required this.successText,
+    required this.failedText,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = state != SliderTrackState.idle;
+    final isSuccess = state == SliderTrackState.success;
+
+    return AnimatedSlide(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+      offset: visible ? Offset.zero : const Offset(0, 1),
+      child: Container(
+        height: 32,
+        color: isSuccess ? theme.successColor : theme.failureColor,
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(isSuccess ? Icons.check_circle : Icons.cancel,
+                size: 16, color: Colors.white),
+            const SizedBox(width: 6),
+            Text(
+              isSuccess ? successText : failedText,
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
