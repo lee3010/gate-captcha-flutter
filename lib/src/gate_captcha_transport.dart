@@ -38,3 +38,11 @@ abstract class GateCaptchaOneTapTransport implements GateCaptchaTransport {
 abstract class GateCaptchaAccessibleTransport implements GateCaptchaOneTapTransport {
   Future<OneTapSession> startAccessible(String challengeId);
 }
+
+/// Something that can read the key's branding (`GET /v1/branding/{captchaId}`).
+/// [GateCaptchaClient] implements it; a custom transport may too. Without it
+/// the widgets use GateCaptcha's own look.
+abstract class GateCaptchaBrandingSource {
+  /// Never throws: anything that goes wrong means [GateCaptchaBranding.none].
+  Future<GateCaptchaBranding> fetchBranding();
+}

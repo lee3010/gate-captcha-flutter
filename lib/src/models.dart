@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' show Color;
 
 /// A single generated puzzle. All pixel fields (`pieceY`, `pieceWidth`,
 /// `canvasWidth`, ...) are in the server's own canvas coordinate space - the
@@ -122,4 +123,63 @@ class OneTapResult {
   final PuzzleChallenge? challenge;
 
   const OneTapResult({required this.passed, this.captchaToken, this.challenge});
+}
+
+/// A key's branding, set in the GateCaptcha console (the key's Branding):
+/// the customer's accent colour and logo, whether the GateCaptcha label
+/// shows, and their privacy and terms links. [none] is GateCaptcha's own look.
+class GateCaptchaBranding {
+  final Color? accentColor;
+
+  /// Black or white, whichever reads on [accentColor].
+  final Color? accentInk;
+
+  /// PNG, JPEG or WebP bytes, shown where the GateCaptcha shield is.
+  final Uint8List? logo;
+  final bool hideGateCaptchaLabel;
+  final Uri? privacyUrl;
+  final Uri? termsUrl;
+
+  const GateCaptchaBranding({
+    this.accentColor,
+    this.accentInk,
+    this.logo,
+    this.hideGateCaptchaLabel = false,
+    this.privacyUrl,
+    this.termsUrl,
+  });
+
+  static const none = GateCaptchaBranding();
+
+  /// Reads the API's branding; anything malformed is left out rather than
+  /// failing, so a widget always draws.
+  factory GateCaptchaBranding.fromJson(Map<String, dynamic> json) => GateCaptchaBranding(
+        accentColor: _color(json['accentColor']),
+        accentInk: _color(json['accentInk']),
+        logo: _logo(json['logo']),
+        hideGateCaptchaLabel: json['hideGateCaptchaLabel'] == true,
+        privacyUrl: _https(json['privacyUrl']),
+        termsUrl: _https(json['termsUrl']),
+      );
+
+  static Color? _color(Object? value) {
+    if (value is! String || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(value)) return null;
+    return Color(0xFF000000 | int.parse(value.substring(1), radix: 16));
+  }
+
+  static Uint8List? _logo(Object? value) {
+    if (value is! String) return null;
+    final match = RegExp(r'^data:image/(png|jpeg|webp);base64,(.+)$').firstMatch(value);
+    if (match == null) return null;
+    try {
+      return base64Decode(match.group(2)!);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static Uri? _https(Object? value) {
+    final uri = value is String ? Uri.tryParse(value) : null;
+    return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty ? uri : null;
+  }
 }

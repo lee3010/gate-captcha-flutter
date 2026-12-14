@@ -46,6 +46,10 @@ class GateCaptchaOneTap {
   /// e.g. to log it.
   final ValueChanged<GateCaptchaException>? onUnavailable;
 
+  /// Whether the app passed its own [theme]; if not, the key's accent colour
+  /// (from its branding) is used.
+  final bool _themeGiven;
+
   GateCaptchaOneTap({
     String? captchaId,
     String? baseUrl,
@@ -70,9 +74,31 @@ class GateCaptchaOneTap {
               deviceId: deviceId,
               action: action,
             ),
+        _themeGiven = theme != null,
         theme = theme ?? const GateCaptchaTheme();
 
   Future<_Prepared>? _prepared;
+  Future<GateCaptchaBranding>? _brandingLoad;
+  GateCaptchaBranding _branding = GateCaptchaBranding.none;
+
+  /// The key's branding, once [loadBranding] has finished ([GateCaptchaBranding.none] until then).
+  GateCaptchaBranding get branding => _branding;
+
+  /// Reads the key's branding (once). Never throws.
+  Future<GateCaptchaBranding> loadBranding() {
+    final source = transport;
+    return _brandingLoad ??= (source is GateCaptchaBrandingSource
+            ? (source as GateCaptchaBrandingSource).fetchBranding()
+            : Future.value(GateCaptchaBranding.none))
+        .then((b) => _branding = b);
+  }
+
+  /// [theme], with the key's accent colour unless the app gave its own theme.
+  GateCaptchaTheme get effectiveTheme {
+    final accent = _branding.accentColor;
+    return _themeGiven || accent == null ? theme : theme.withAccent(accent);
+  }
+
   DateTime? _shownAt;
   int _pointerMoves = 0;
 
@@ -80,6 +106,7 @@ class GateCaptchaOneTap {
   /// as early as you can; [verify] calls it if you didn't.
   Future<void> prepare() {
     _shownAt ??= DateTime.now();
+    loadBranding();
     final prepared = _prepared ??= _start();
     return prepared.then((_) {}, onError: (_) {});
   }
@@ -127,7 +154,7 @@ class GateCaptchaOneTap {
       context,
       transport: transport,
       challenge: challenge,
-      theme: theme,
+      theme: effectiveTheme,
       language: language,
       strings: strings,
       whenUnavailable: whenUnavailable,
@@ -261,6 +288,13 @@ class GateCaptchaCheckbox extends StatefulWidget {
   final String? verifiedText;
   final String? errorText;
 
+  /// Opens the customer's privacy and terms links (set in the key's
+  /// Branding), e.g. `(uri) => launchUrl(uri)` with url_launcher. The links
+  /// are shown only when this is given.
+  final ValueChanged<Uri>? onOpenLink;
+
+  final bool _themeGiven;
+
   GateCaptchaCheckbox({
     super.key,
     this.captchaId,
@@ -280,10 +314,12 @@ class GateCaptchaCheckbox extends StatefulWidget {
     this.checkingText,
     this.verifiedText,
     this.errorText,
+    this.onOpenLink,
   })  : assert(
           transport != null || (captchaId != null && baseUrl != null),
           'Provide either `transport`, or both `captchaId` and `baseUrl`.',
         ),
+        _themeGiven = theme != null,
         theme = theme ?? const GateCaptchaTheme();
 
   @override
@@ -300,7 +336,7 @@ class GateCaptchaCheckboxState extends State<GateCaptchaCheckbox> {
     deviceId: widget.deviceId,
     action: widget.action,
     transport: widget.transport,
-    theme: widget.theme,
+    theme: widget._themeGiven ? widget.theme : null,
     language: widget.language,
     strings: widget.strings,
     whenUnavailable: widget.whenUnavailable,
@@ -318,6 +354,9 @@ class GateCaptchaCheckboxState extends State<GateCaptchaCheckbox> {
     super.initState();
     // Solve the proof-of-work while the person reads the form.
     _oneTap.prepare();
+    _oneTap.loadBranding().then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   /// Unticks the box and prepares a new check.
@@ -354,7 +393,8 @@ class GateCaptchaCheckboxState extends State<GateCaptchaCheckbox> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final radius = BorderRadius.circular(widget.theme.borderRadius);
+    final theme = _oneTap.effectiveTheme;
+    final radius = BorderRadius.circular(theme.borderRadius);
     final verified = _state == _BoxState.verified;
     final strings = resolveGateCaptchaStrings(context, language: widget.language, strings: widget.strings);
 
@@ -381,7 +421,7 @@ class GateCaptchaCheckboxState extends State<GateCaptchaCheckbox> {
             color: scheme.surfaceContainerLow,
             shape: RoundedRectangleBorder(
               borderRadius: radius,
-              side: BorderSide(color: verified ? widget.theme.successColor : scheme.outlineVariant),
+              side: BorderSide(color: verified ? theme.successColor : scheme.outlineVariant),
             ),
             child: InkWell(
               borderRadius: radius,
@@ -390,7 +430,7 @@ class GateCaptchaCheckboxState extends State<GateCaptchaCheckbox> {
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                 child: Row(
                   children: [
-                    SizedBox.square(dimension: 28, child: Center(child: _mark(scheme))),
+                    SizedBox.square(dimension: 28, child: Center(child: _mark(scheme, theme))),
                     const SizedBox(width: 12),
                     Expanded(
                       child: AnimatedSwitcher(
@@ -399,25 +439,14 @@ class GateCaptchaCheckboxState extends State<GateCaptchaCheckbox> {
                           message,
                           key: ValueKey(message),
                           style: text.bodyMedium?.copyWith(
-                            color: _state == _BoxState.error ? widget.theme.failureColor : scheme.onSurface,
+                            color: _state == _BoxState.error ? theme.failureColor : scheme.onSurface,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Icon(Icons.shield_outlined, size: 16, color: widget.theme.trackFill),
-                        const SizedBox(height: 2),
-                        Text(
-                          'GateCaptcha',
-                          style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant, fontSize: 10),
-                        ),
-                      ],
-                    ),
+                    _brandCorner(scheme, text, theme, strings),
                   ],
                 ),
               ),
@@ -428,7 +457,61 @@ class GateCaptchaCheckboxState extends State<GateCaptchaCheckbox> {
     );
   }
 
-  Widget _mark(ColorScheme scheme) {
+  /// The customer's logo (or the GateCaptcha shield), the GateCaptcha label
+  /// unless the key hides it, and the customer's privacy and terms links.
+  Widget _brandCorner(ColorScheme scheme, TextTheme text, GateCaptchaTheme theme, GateCaptchaStrings strings) {
+    final b = _oneTap.branding;
+    final small = text.labelSmall?.copyWith(color: scheme.onSurfaceVariant, fontSize: 10);
+    final links = <Widget>[
+      if (widget.onOpenLink != null && b.privacyUrl != null) _link(strings.privacy, b.privacyUrl!, small),
+      if (widget.onOpenLink != null && b.termsUrl != null) _link(strings.terms, b.termsUrl!, small),
+    ];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (b.logo != null)
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 72, maxHeight: 20),
+            child: Image.memory(
+              b.logo!,
+              height: 20,
+              fit: BoxFit.contain,
+              excludeFromSemantics: true,
+              errorBuilder: (_, __, ___) => Icon(Icons.shield_outlined, size: 16, color: theme.trackFill),
+            ),
+          )
+        else
+          Icon(Icons.shield_outlined, size: 16, color: theme.trackFill),
+        if (!b.hideGateCaptchaLabel) ...[
+          const SizedBox(height: 2),
+          Text('GateCaptcha', style: small),
+        ],
+        if (links.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            for (var i = 0; i < links.length; i++) ...[
+              if (i > 0) Text(' · ', style: small?.copyWith(fontSize: 9)),
+              links[i],
+            ],
+          ]),
+        ],
+      ],
+    );
+  }
+
+  Widget _link(String label, Uri uri, TextStyle? style) => Semantics(
+        link: true,
+        child: InkWell(
+          onTap: () => widget.onOpenLink?.call(uri),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Text(label, style: style?.copyWith(fontSize: 9, decoration: TextDecoration.underline)),
+          ),
+        ),
+      );
+
+  Widget _mark(ColorScheme scheme, GateCaptchaTheme theme) {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 200),
       transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
@@ -436,19 +519,19 @@ class GateCaptchaCheckboxState extends State<GateCaptchaCheckbox> {
         _BoxState.checking => SizedBox.square(
             key: const ValueKey('checking'),
             dimension: 22,
-            child: CircularProgressIndicator(strokeWidth: 2.5, color: widget.theme.trackFill),
+            child: CircularProgressIndicator(strokeWidth: 2.5, color: theme.trackFill),
           ),
         _BoxState.verified => Icon(
             Icons.check_circle,
             key: const ValueKey('verified'),
             size: 28,
-            color: widget.theme.successColor,
+            color: theme.successColor,
           ),
         _BoxState.error => Icon(
             Icons.refresh,
             key: const ValueKey('error'),
             size: 24,
-            color: widget.theme.failureColor,
+            color: theme.failureColor,
           ),
         _BoxState.idle => Container(
             key: const ValueKey('idle'),

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0
+
+- Branding from the GateCaptcha console: the key's accent colour (unless the app passes
+  its own `theme:`), logo, hidden GateCaptcha label and privacy/terms links.
+- `GateCaptchaBranding`, `GateCaptchaBrandingSource` (implemented by `GateCaptchaClient`),
+  `GateCaptchaTheme.withAccent`, `GateCaptchaOneTap.branding` / `loadBranding()`.
+- `onOpenLink` on `GateCaptchaCheckbox`: the links show only when it is given.
+- New strings `privacy` and `terms` in all five languages (optional in the
+  `GateCaptchaStrings` constructor).
+
 ## 0.4.0
 
 - Accessibility: "Can't do this puzzle?" under the puzzle swaps it for the

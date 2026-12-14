@@ -28,4 +28,17 @@ class GateCaptchaTheme {
     this.hintColor = const Color(0xFF6B7280),
     this.borderRadius = 10,
   });
+
+  /// This theme with the customer's accent colour (from the key's branding)
+  /// as the track fill and spinner colour.
+  GateCaptchaTheme withAccent(Color accent) => GateCaptchaTheme(
+        trackBackground: trackBackground,
+        trackFill: accent,
+        handleColor: handleColor,
+        handleIconColor: handleIconColor,
+        successColor: successColor,
+        failureColor: failureColor,
+        hintColor: hintColor,
+        borderRadius: borderRadius,
+      );
 }

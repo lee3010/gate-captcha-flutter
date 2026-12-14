@@ -15,7 +15,7 @@ dependencies:
   gate_captcha_flutter:
     git:
       url: https://github.com/lee3010/gate-captcha-flutter.git
-      ref: v0.4.0
+      ref: v0.5.0
 ```
 
 Flutter 3.22 or newer. Pure Dart: Android, iOS, web and desktop.
@@ -148,6 +148,29 @@ and pass it as `transport:`. Keep the request bodies and the `X-Captcha-*` heade
 
 `GateCaptchaTheme` sets the colours (track, handle, success, failure, hint) and corner
 radius; the checkbox uses your app's `ColorScheme` for its surface and border.
+
+## Branding
+
+Branding set for the key in the GateCaptcha console (Customers, the key's Branding) is
+applied automatically:
+
+- **Accent colour** for the track and spinner, unless you pass your own `theme:`.
+- **Logo** in place of the GateCaptcha shield.
+- **Hide the GateCaptcha label** for white-label apps.
+- **Privacy and terms links** under the logo. The SDK doesn't open links itself, so they
+  show only when you pass `onOpenLink`:
+
+```dart
+GateCaptchaCheckbox(
+  captchaId: '...',
+  baseUrl: 'https://gcapi.oppay88.com',
+  onVerified: submit,
+  onOpenLink: (uri) => launchUrl(uri), // url_launcher
+)
+```
+
+The SDK reads it once per key (`GET /v1/branding/{captchaId}`); if that fails, the widget
+uses GateCaptcha's own look. A custom transport can implement `GateCaptchaBrandingSource`.
 
 ## Example
 

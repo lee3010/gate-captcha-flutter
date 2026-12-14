@@ -68,6 +68,10 @@ class GateCaptchaWidget extends StatefulWidget {
   /// Called whenever GateCaptcha couldn't be reached, whatever the policy.
   final ValueChanged<GateCaptchaException>? onUnavailable;
 
+  /// Whether the app passed its own [theme]; if not, the key's accent colour
+  /// (from its branding) is used.
+  final bool _themeGiven;
+
   GateCaptchaWidget({
     super.key,
     this.captchaId,
@@ -90,6 +94,7 @@ class GateCaptchaWidget extends StatefulWidget {
           transport != null || (captchaId != null && baseUrl != null),
           'Provide either `transport`, or both `captchaId` and `baseUrl`.',
         ),
+        _themeGiven = theme != null,
         theme = theme ?? const GateCaptchaTheme();
 
   @override
@@ -102,6 +107,14 @@ class GateCaptchaWidget extends StatefulWidget {
 /// `GlobalKey<GateCaptchaWidgetState>` to the widget's `key:` and call
 /// `.reload()` on it.
 class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
+  GateCaptchaBranding _branding = GateCaptchaBranding.none;
+
+  /// The app's theme, or the default one in the key's accent colour.
+  GateCaptchaTheme get _theme {
+    final accent = _branding.accentColor;
+    return widget._themeGiven || accent == null ? widget.theme : widget.theme.withAccent(accent);
+  }
+
   late final GateCaptchaTransport _transport = widget.transport ??
       GateCaptchaClient(
         captchaId: widget.captchaId!,
@@ -133,6 +146,12 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
   @override
   void initState() {
     super.initState();
+    final source = _transport;
+    if (!widget._themeGiven && source is GateCaptchaBrandingSource) {
+      (source as GateCaptchaBrandingSource).fetchBranding().then((b) {
+        if (mounted && b.accentColor != null) setState(() => _branding = b);
+      });
+    }
     if (widget.initialChallenge != null) {
       _challenge = widget.initialChallenge;
       _loading = false;
@@ -391,7 +410,7 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ClipRRect(
-              borderRadius: BorderRadius.circular(widget.theme.borderRadius),
+              borderRadius: BorderRadius.circular(_theme.borderRadius),
               child: SizedBox(
                 width: displayWidth,
                 height: displayHeight,
@@ -420,7 +439,7 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
                       bottom: 0,
                       child: _FeedbackBanner(
                         state: _trackState,
-                        theme: widget.theme,
+                        theme: _theme,
                         successText: widget.successText ?? strings.puzzleSolved,
                         failedText: widget.failedText ?? strings.puzzleFailed,
                       ),
@@ -444,7 +463,7 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
                       painter: SliderTrackPainter(
                         progress: _progress,
                         state: _trackState,
-                        theme: widget.theme,
+                        theme: _theme,
                         handleSize: widget.trackHeight,
                       ),
                     ),
@@ -461,7 +480,7 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
                                 strings.slideHint,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 13, color: widget.theme.hintColor),
+                                style: TextStyle(fontSize: 13, color: _theme.hintColor),
                               ),
                             ),
                           ),
@@ -488,13 +507,13 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 boxShadow: Focus.of(context).hasFocus
-                                    ? [BoxShadow(color: widget.theme.handleColor.withAlpha(110), spreadRadius: 3)]
+                                    ? [BoxShadow(color: _theme.handleColor.withAlpha(110), spreadRadius: 3)]
                                     : null,
                               ),
                               child: _SliderHandle(
                                 size: widget.trackHeight,
-                                color: widget.theme.handleColor,
-                                iconColor: widget.theme.handleIconColor,
+                                color: _theme.handleColor,
+                                iconColor: _theme.handleIconColor,
                               ),
                             ),
                           ),

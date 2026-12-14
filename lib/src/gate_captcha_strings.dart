@@ -61,6 +61,11 @@ class GateCaptchaStrings {
   /// The key asks everyone to do the puzzle (`CAP_2007`).
   final String altNotAllowed;
 
+  /// The customer's privacy and terms links under the logo (set in the
+  /// GateCaptcha console, under the key's Branding).
+  final String privacy;
+  final String terms;
+
   const GateCaptchaStrings({
     required this.language,
     required this.checkboxLabel,
@@ -84,6 +89,8 @@ class GateCaptchaStrings {
     this.altLink = "Can't do this puzzle?",
     this.altChecking = 'Checking your device instead. This can take a few seconds.',
     this.altNotAllowed = 'This app asks everyone to do the puzzle.',
+    this.privacy = 'Privacy',
+    this.terms = 'Terms',
   });
 
   static const en = GateCaptchaStrings(
@@ -131,6 +138,8 @@ class GateCaptchaStrings {
     altLink: '无法完成拼图？',
     altChecking: '正在改为检查您的设备，可能需要几秒钟。',
     altNotAllowed: '此应用要求所有人完成拼图验证。',
+    privacy: '隐私',
+    terms: '条款',
   );
 
   static const zhHant = GateCaptchaStrings(
@@ -156,6 +165,8 @@ class GateCaptchaStrings {
     altLink: '無法完成拼圖？',
     altChecking: '正在改為檢查您的裝置，可能需要幾秒鐘。',
     altNotAllowed: '此應用程式要求所有人完成拼圖驗證。',
+    privacy: '隱私',
+    terms: '條款',
   );
 
   static const th = GateCaptchaStrings(
@@ -181,6 +192,8 @@ class GateCaptchaStrings {
     altLink: 'ทำภาพต่อนี้ไม่ได้ใช่ไหม',
     altChecking: 'กำลังตรวจสอบอุปกรณ์ของคุณแทน อาจใช้เวลาสักครู่',
     altNotAllowed: 'แอปนี้ให้ทุกคนทำภาพต่อ',
+    privacy: 'ความเป็นส่วนตัว',
+    terms: 'ข้อกำหนด',
   );
 
   static const vi = GateCaptchaStrings(
@@ -206,6 +219,8 @@ class GateCaptchaStrings {
     altLink: 'Không làm được ghép hình?',
     altChecking: 'Đang kiểm tra thiết bị của bạn thay thế. Việc này có thể mất vài giây.',
     altNotAllowed: 'Ứng dụng này yêu cầu mọi người làm ghép hình.',
+    privacy: 'Quyền riêng tư',
+    terms: 'Điều khoản',
   );
 
   /// The built-in languages, by tag.
@@ -277,6 +292,8 @@ class GateCaptchaStrings {
     String? altLink,
     String? altChecking,
     String? altNotAllowed,
+    String? privacy,
+    String? terms,
   }) =>
       GateCaptchaStrings(
         language: language,
@@ -301,6 +318,8 @@ class GateCaptchaStrings {
         altLink: altLink ?? this.altLink,
         altChecking: altChecking ?? this.altChecking,
         altNotAllowed: altNotAllowed ?? this.altNotAllowed,
+        privacy: privacy ?? this.privacy,
+        terms: terms ?? this.terms,
       );
 }
 

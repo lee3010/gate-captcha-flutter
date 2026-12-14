@@ -14,7 +14,7 @@ import 'models.dart';
 /// Whether [action] is a valid label: 1-32 letters, digits, `_` or `-`.
 bool isValidGateCaptchaAction(String action) => RegExp(r'^[A-Za-z0-9_-]{1,32}$').hasMatch(action);
 
-class GateCaptchaClient implements GateCaptchaAccessibleTransport {
+class GateCaptchaClient implements GateCaptchaAccessibleTransport, GateCaptchaBrandingSource {
   final String captchaId;
 
   /// Your Android package name or iOS bundle id. Needed when the key is
@@ -143,6 +143,28 @@ class GateCaptchaClient implements GateCaptchaAccessibleTransport {
       success: body?['isSuccess'] == true && (data?['success'] as bool? ?? false),
       captchaToken: data?['captchaToken'] as String?,
     );
+  }
+
+  /// One branding request per key and API for the life of the app.
+  static final Map<String, Future<GateCaptchaBranding>> _brandingCache = {};
+
+  @override
+  Future<GateCaptchaBranding> fetchBranding() =>
+      _brandingCache['${_dio.options.baseUrl}|$captchaId'] ??= _loadBranding();
+
+  Future<GateCaptchaBranding> _loadBranding() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>('/v1/branding/${Uri.encodeComponent(captchaId)}');
+      final body = response.data;
+      final data = body?['data'];
+      return body?['isSuccess'] == true && data is Map<String, dynamic>
+          ? GateCaptchaBranding.fromJson(data)
+          : GateCaptchaBranding.none;
+    } catch (_) {
+      // Branding is decoration: never let it stop the widget. Try again next start.
+      _brandingCache.remove('${_dio.options.baseUrl}|$captchaId');
+      return GateCaptchaBranding.none;
+    }
   }
 
   @override
