@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'gate_captcha_client.dart';
+import 'gate_captcha_strings.dart';
 import 'gate_captcha_theme.dart';
 import 'gate_captcha_transport.dart';
 import 'models.dart';
@@ -30,8 +31,19 @@ class GateCaptchaWidget extends StatefulWidget {
   final VoidCallback? onFailed;
   final GateCaptchaTheme theme;
   final double trackHeight;
-  final String failedText;
-  final String successText;
+
+  /// Overrides the built-in "not quite" banner text.
+  final String? failedText;
+
+  /// Overrides the built-in "verified" banner text.
+  final String? successText;
+
+  /// Forces a language (`en`, `zh`, `zh-Hant`, `th`, `vi`). By default the
+  /// widget follows the app's current locale.
+  final String? language;
+
+  /// A full set of texts, e.g. `GateCaptchaStrings.of('th').copyWith(...)`.
+  final GateCaptchaStrings? strings;
 
   /// Skips this widget's own initial fetch-and-spin when the host app
   /// already fetched the first puzzle itself (e.g. to show a lightweight
@@ -50,8 +62,10 @@ class GateCaptchaWidget extends StatefulWidget {
     this.onFailed,
     GateCaptchaTheme? theme,
     this.trackHeight = 48,
-    this.failedText = 'Not quite - try again',
-    this.successText = 'Verified',
+    this.failedText,
+    this.successText,
+    this.language,
+    this.strings,
     this.initialChallenge,
   })  : assert(
           transport != null || (captchaId != null && baseUrl != null),
@@ -77,6 +91,8 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
       );
 
   PuzzleChallenge? _challenge;
+
+  /// Set when loading failed: the API error code, or '' for no connection.
   String? _loadError;
   bool _loading = true;
   bool _verifying = false;
@@ -123,7 +139,7 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _loadError = 'Could not load the puzzle. Check your connection.';
+        _loadError = e is GateCaptchaException ? (e.code ?? '') : '';
         _loading = false;
       });
     }
@@ -196,10 +212,13 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
 
   @override
   Widget build(BuildContext context) {
+    final strings = resolveGateCaptchaStrings(context, language: widget.language, strings: widget.strings);
     if (_loading && _challenge == null) {
-      return const AspectRatio(
+      return AspectRatio(
         aspectRatio: 2,
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(
+          child: Semantics(label: strings.loading, child: const CircularProgressIndicator()),
+        ),
       );
     }
 
@@ -210,12 +229,15 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(_loadError!, textAlign: TextAlign.center),
+              Text(
+                _loadError!.isEmpty ? strings.loadError : strings.messageFor(_loadError),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 8),
               TextButton.icon(
                 onPressed: _loadChallenge,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Retry'),
+                label: Text(strings.retry),
               ),
             ],
           ),
@@ -268,8 +290,8 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
                       child: _FeedbackBanner(
                         state: _trackState,
                         theme: widget.theme,
-                        successText: widget.successText,
-                        failedText: widget.failedText,
+                        successText: widget.successText ?? strings.puzzleSolved,
+                        failedText: widget.failedText ?? strings.puzzleFailed,
                       ),
                     ),
                   ],
@@ -296,12 +318,37 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
                         handleSize: widget.trackHeight,
                       ),
                     ),
+                    // The hint fades out as soon as the drag starts.
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: AnimatedOpacity(
+                          duration: const Duration(milliseconds: 150),
+                          opacity: _progress == 0 && _trackState == SliderTrackState.idle ? 1 : 0,
+                          child: Padding(
+                            padding: EdgeInsets.only(left: widget.trackHeight + 8, right: 12),
+                            child: Center(
+                              child: Text(
+                                strings.slideHint,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 13, color: widget.theme.hintColor),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                     Positioned(
                       left: _progress * (displayWidth - widget.trackHeight),
-                      child: _SliderHandle(
-                        size: widget.trackHeight,
-                        color: widget.theme.handleColor,
-                        iconColor: widget.theme.handleIconColor,
+                      child: Semantics(
+                        slider: true,
+                        label: strings.sliderLabel,
+                        value: '${(_progress * 100).round()}%',
+                        child: _SliderHandle(
+                          size: widget.trackHeight,
+                          color: widget.theme.handleColor,
+                          iconColor: widget.theme.handleIconColor,
+                        ),
                       ),
                     ),
                   ],

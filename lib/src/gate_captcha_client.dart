@@ -65,21 +65,40 @@ class GateCaptchaClient implements GateCaptchaOneTapTransport {
     }
   }
 
+  /// Posts to the API and turns HTTP and API failures into a
+  /// [GateCaptchaException] with the API's error code.
+  Future<Map<String, dynamic>?> _post(String path, [Object? data]) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(path, options: Options(headers: _headers), data: data);
+      return response.data;
+    } on DioException catch (e) {
+      final body = e.response?.data;
+      if (body is Map && body['errorCode'] is String) {
+        throw GateCaptchaException(body['errorMessage'] as String? ?? 'Request failed.', code: body['errorCode'] as String);
+      }
+      if (e.response?.statusCode == 429) {
+        throw const GateCaptchaException('Too many requests.', code: 'CAP_1007');
+      }
+      throw GateCaptchaException(e.message ?? 'Could not reach GateCaptcha.');
+    }
+  }
+
+  static Map<String, dynamic> _data(Map<String, dynamic>? body) {
+    final data = body?['data'];
+    if (body?['isSuccess'] == true && data is Map<String, dynamic>) return data;
+    throw GateCaptchaException(
+      body?['errorMessage'] as String? ?? 'GateCaptcha returned no data.',
+      code: body?['errorCode'] as String? ?? 'CAP_1006',
+    );
+  }
+
   @override
   Future<PuzzleChallenge> fetchChallenge() async {
-    final response = await _dio.post<Map<String, dynamic>>(
-      '/v1/challenge',
-      options: Options(headers: _headers),
-      // This SDK draws the slide puzzle only, so never ask for another kind.
-      data: {
-        'supports': ['slide'],
-      },
-    );
-    final data = response.data?['data'] as Map<String, dynamic>?;
-    if (data == null) {
-      throw GateCaptchaException('Failed to fetch a challenge.');
-    }
-    return PuzzleChallenge.fromJson(data);
+    // This SDK draws the slide puzzle only, so never ask for another kind.
+    final body = await _post('/v1/challenge', {
+      'supports': ['slide'],
+    });
+    return PuzzleChallenge.fromJson(_data(body));
   }
 
   @override
@@ -88,35 +107,21 @@ class GateCaptchaClient implements GateCaptchaOneTapTransport {
     required double offsetX,
     required List<DragPoint> dragTrail,
   }) async {
-    final response = await _dio.post<Map<String, dynamic>>(
-      '/v1/challenge/$challengeId/verify',
-      options: Options(headers: _headers),
-      data: {
-        'offsetX': offsetX,
-        'dragTrail': dragTrail.map((p) => p.toJson()).toList(),
-      },
-    );
-
-    final isSuccess = response.data?['isSuccess'] as bool? ?? false;
-    final data = response.data?['data'] as Map<String, dynamic>?;
+    final body = await _post('/v1/challenge/$challengeId/verify', {
+      'offsetX': offsetX,
+      'dragTrail': dragTrail.map((p) => p.toJson()).toList(),
+    });
+    // A wrong answer is a normal result, not an error.
+    final data = body?['data'] as Map<String, dynamic>?;
     return PuzzleVerifyResult(
-      success: isSuccess && (data?['success'] as bool? ?? false),
+      success: body?['isSuccess'] == true && (data?['success'] as bool? ?? false),
       captchaToken: data?['captchaToken'] as String?,
     );
   }
 
   @override
-  Future<OneTapSession> startCheck() async {
-    final response = await _dio.post<Map<String, dynamic>>(
-      '/v1/check/start',
-      options: Options(headers: _headers),
-    );
-    final data = response.data?['data'] as Map<String, dynamic>?;
-    if (data == null) {
-      throw const GateCaptchaException('Failed to start a check.');
-    }
-    return OneTapSession.fromJson(data);
-  }
+  Future<OneTapSession> startCheck() async =>
+      OneTapSession.fromJson(_data(await _post('/v1/check/start')));
 
   @override
   Future<OneTapResult> check({
@@ -124,19 +129,11 @@ class GateCaptchaClient implements GateCaptchaOneTapTransport {
     required String nonce,
     required OneTapSignals signals,
   }) async {
-    final response = await _dio.post<Map<String, dynamic>>(
-      '/v1/check/$sessionId',
-      options: Options(headers: _headers),
-      data: {
-        'nonce': nonce,
-        'signals': signals.toJson(),
-        'supports': ['slide'],
-      },
-    );
-    final data = response.data?['data'] as Map<String, dynamic>?;
-    if (response.data?['isSuccess'] != true || data == null) {
-      throw GateCaptchaException(response.data?['errorMessage'] as String? ?? 'The check failed.');
-    }
+    final data = _data(await _post('/v1/check/$sessionId', {
+      'nonce': nonce,
+      'signals': signals.toJson(),
+      'supports': ['slide'],
+    }));
     final challenge = data['challenge'] as Map<String, dynamic>?;
     return OneTapResult(
       passed: data['passed'] as bool? ?? false,
@@ -146,10 +143,15 @@ class GateCaptchaClient implements GateCaptchaOneTapTransport {
   }
 }
 
+/// A call to GateCaptcha failed. [code] is the API's error code
+/// (`CAP_xxxx`), or null when GateCaptcha couldn't be reached. Show
+/// `GateCaptchaStrings.messageFor(code)` to people, not [message], which is
+/// English and meant for logs.
 class GateCaptchaException implements Exception {
   final String message;
-  const GateCaptchaException(this.message);
+  final String? code;
+  const GateCaptchaException(this.message, {this.code});
 
   @override
-  String toString() => 'GateCaptchaException: $message';
+  String toString() => code == null ? 'GateCaptchaException: $message' : 'GateCaptchaException($code): $message';
 }

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'gate_captcha_client.dart';
+import 'gate_captcha_strings.dart';
 import 'gate_captcha_theme.dart';
 import 'gate_captcha_transport.dart';
 import 'gate_captcha_widget.dart';
@@ -28,8 +29,12 @@ class GateCaptchaOneTap {
   final GateCaptchaOneTapTransport transport;
   final GateCaptchaTheme theme;
 
-  /// Title of the puzzle dialog, shown only when a puzzle is needed.
-  final String puzzleTitle;
+  /// Forces a language (`en`, `zh`, `zh-Hant`, `th`, `vi`). By default the
+  /// puzzle dialog follows the app's current locale.
+  final String? language;
+
+  /// A full set of texts, e.g. `GateCaptchaStrings.of('th').copyWith(...)`.
+  final GateCaptchaStrings? strings;
 
   GateCaptchaOneTap({
     String? captchaId,
@@ -38,7 +43,8 @@ class GateCaptchaOneTap {
     String? deviceId,
     GateCaptchaOneTapTransport? transport,
     GateCaptchaTheme? theme,
-    this.puzzleTitle = 'Quick check',
+    this.language,
+    this.strings,
   })  : assert(
           transport != null || (captchaId != null && baseUrl != null),
           'Provide either `transport`, or both `captchaId` and `baseUrl`.',
@@ -70,7 +76,8 @@ class GateCaptchaOneTap {
 
   /// Runs the check and returns a one-time captchaToken, or null when the
   /// person closed the puzzle. Throws [GateCaptchaException] when GateCaptcha
-  /// can't be reached.
+  /// can't be reached or refuses the check; show
+  /// `GateCaptchaStrings.messageFor(e.code)` to the person.
   Future<String?> verify(BuildContext context, {bool? hasTouch}) async {
     _shownAt ??= DateTime.now();
     final OneTapResult result;
@@ -102,7 +109,8 @@ class GateCaptchaOneTap {
       transport: transport,
       challenge: challenge,
       theme: theme,
-      title: puzzleTitle,
+      language: language,
+      strings: strings,
     );
   }
 
@@ -125,15 +133,19 @@ class _Prepared {
 }
 
 /// Shows the slide puzzle in a centred dialog and returns the captchaToken,
-/// or null when the person closes it.
+/// or null when the person closes it. Texts follow the app's locale unless
+/// [language], [strings], [title] or [message] say otherwise.
 Future<String?> showGateCaptchaPuzzle(
   BuildContext context, {
   required GateCaptchaTransport transport,
   required PuzzleChallenge challenge,
   GateCaptchaTheme? theme,
-  String title = 'Quick check',
-  String message = 'Slide the piece into place to continue.',
+  String? language,
+  GateCaptchaStrings? strings,
+  String? title,
+  String? message,
 }) {
+  final texts = resolveGateCaptchaStrings(context, language: language, strings: strings);
   return showDialog<String>(
     context: context,
     builder: (dialogContext) => Dialog(
@@ -149,10 +161,10 @@ Future<String?> showGateCaptchaPuzzle(
               Row(
                 children: [
                   Expanded(
-                    child: Text(title, style: Theme.of(dialogContext).textTheme.titleMedium),
+                    child: Text(title ?? texts.puzzleTitle, style: Theme.of(dialogContext).textTheme.titleMedium),
                   ),
                   IconButton(
-                    tooltip: MaterialLocalizations.of(dialogContext).closeButtonTooltip,
+                    tooltip: texts.close,
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.of(dialogContext).pop(),
                   ),
@@ -160,7 +172,7 @@ Future<String?> showGateCaptchaPuzzle(
               ),
               Padding(
                 padding: const EdgeInsets.only(right: 8, bottom: 14),
-                child: Text(message, style: Theme.of(dialogContext).textTheme.bodySmall),
+                child: Text(message ?? texts.puzzleMessage, style: Theme.of(dialogContext).textTheme.bodySmall),
               ),
               Padding(
                 padding: const EdgeInsets.only(right: 8),
@@ -168,6 +180,7 @@ Future<String?> showGateCaptchaPuzzle(
                   transport: transport,
                   initialChallenge: challenge,
                   theme: theme,
+                  strings: texts,
                   onVerified: (token) => Navigator.of(dialogContext).pop(token),
                 ),
               ),
@@ -196,11 +209,19 @@ class GateCaptchaCheckbox extends StatefulWidget {
   /// Called when GateCaptcha can't be reached. The box offers a retry itself.
   final ValueChanged<Object>? onError;
   final GateCaptchaTheme theme;
-  final String label;
-  final String checkingText;
-  final String verifiedText;
-  final String errorText;
-  final String puzzleTitle;
+
+  /// Forces a language (`en`, `zh`, `zh-Hant`, `th`, `vi`). By default the
+  /// box follows the app's current locale.
+  final String? language;
+
+  /// A full set of texts, e.g. `GateCaptchaStrings.of('th').copyWith(...)`.
+  final GateCaptchaStrings? strings;
+
+  /// Override single built-in texts. Prefer [strings] for a full set.
+  final String? label;
+  final String? checkingText;
+  final String? verifiedText;
+  final String? errorText;
 
   GateCaptchaCheckbox({
     super.key,
@@ -212,11 +233,12 @@ class GateCaptchaCheckbox extends StatefulWidget {
     required this.onVerified,
     this.onError,
     GateCaptchaTheme? theme,
-    this.label = "I'm human",
-    this.checkingText = 'Checking...',
-    this.verifiedText = 'Verified',
-    this.errorText = "Couldn't check. Tap to try again.",
-    this.puzzleTitle = 'Quick check',
+    this.language,
+    this.strings,
+    this.label,
+    this.checkingText,
+    this.verifiedText,
+    this.errorText,
   })  : assert(
           transport != null || (captchaId != null && baseUrl != null),
           'Provide either `transport`, or both `captchaId` and `baseUrl`.',
@@ -237,10 +259,14 @@ class GateCaptchaCheckboxState extends State<GateCaptchaCheckbox> {
     deviceId: widget.deviceId,
     transport: widget.transport,
     theme: widget.theme,
-    puzzleTitle: widget.puzzleTitle,
+    language: widget.language,
+    strings: widget.strings,
   );
 
   _BoxState _state = _BoxState.idle;
+
+  /// Why the last check failed: an API error code, or null for no connection.
+  String? _errorCode;
   bool? _touch;
 
   @override
@@ -272,7 +298,10 @@ class GateCaptchaCheckboxState extends State<GateCaptchaCheckbox> {
       widget.onVerified(token);
     } catch (e) {
       if (!mounted) return;
-      setState(() => _state = _BoxState.error);
+      setState(() {
+        _state = _BoxState.error;
+        _errorCode = e is GateCaptchaException ? e.code : null;
+      });
       widget.onError?.call(e);
     }
   }
@@ -283,12 +312,14 @@ class GateCaptchaCheckboxState extends State<GateCaptchaCheckbox> {
     final text = Theme.of(context).textTheme;
     final radius = BorderRadius.circular(widget.theme.borderRadius);
     final verified = _state == _BoxState.verified;
+    final strings = resolveGateCaptchaStrings(context, language: widget.language, strings: widget.strings);
 
     final String message = switch (_state) {
-      _BoxState.idle => widget.label,
-      _BoxState.checking => widget.checkingText,
-      _BoxState.verified => widget.verifiedText,
-      _BoxState.error => widget.errorText,
+      _BoxState.idle => widget.label ?? strings.checkboxLabel,
+      _BoxState.checking => widget.checkingText ?? strings.checking,
+      _BoxState.verified => widget.verifiedText ?? strings.verified,
+      // No connection: "couldn't check, tap to try again"; otherwise the reason.
+      _BoxState.error => widget.errorText ?? (_errorCode == null ? strings.checkFailed : strings.messageFor(_errorCode)),
     };
 
     return Semantics(

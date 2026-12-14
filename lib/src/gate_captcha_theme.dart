@@ -9,6 +9,9 @@ class GateCaptchaTheme {
   final Color handleIconColor;
   final Color successColor;
   final Color failureColor;
+
+  /// The "drag to complete the puzzle" text inside the empty track.
+  final Color hintColor;
   final double borderRadius;
 
   const GateCaptchaTheme({
@@ -22,6 +25,7 @@ class GateCaptchaTheme {
     this.handleIconColor = const Color(0xFF374151),
     this.successColor = const Color(0xFF2FB170),
     this.failureColor = const Color(0xFFE5484D),
+    this.hintColor = const Color(0xFF6B7280),
     this.borderRadius = 10,
   });
 }

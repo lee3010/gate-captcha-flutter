@@ -1,0 +1,279 @@
+import 'dart:ui';
+
+import 'package:flutter/widgets.dart';
+
+/// Every piece of text the GateCaptcha widgets show, in one place.
+///
+/// The widgets pick a built-in translation from the app's current locale
+/// (English, Simplified Chinese, Traditional Chinese, Thai, Vietnamese), so
+/// a host app needs no translation work of its own. To force a language pass
+/// `language: 'th'`; to reword a single label pass
+/// `strings: GateCaptchaStrings.of('th').copyWith(checkboxLabel: '...')`.
+class GateCaptchaStrings {
+  /// Language tag of this set, e.g. `en`, `zh`, `zh-Hant`, `th`, `vi`.
+  final String language;
+
+  /// The one-tap checkbox, before it is ticked.
+  final String checkboxLabel;
+  final String checking;
+  final String verified;
+
+  /// The checkbox after a failed check; tapping it tries again.
+  final String checkFailed;
+
+  /// Title and one-line instruction of the puzzle dialog.
+  final String puzzleTitle;
+  final String puzzleMessage;
+
+  /// Shown inside the empty slider track.
+  final String slideHint;
+
+  /// Banner over the puzzle image after a drag.
+  final String puzzleSolved;
+  final String puzzleFailed;
+
+  final String loading;
+  final String loadError;
+  final String retry;
+  final String close;
+
+  /// Screen-reader label of the slider handle.
+  final String sliderLabel;
+
+  /// Shown when GateCaptcha can't be reached.
+  final String offline;
+  final String tooManyAttempts;
+
+  /// The key is blocked, over quota or not allowed for this app. The error
+  /// code is added after it, so the app's support team can look it up.
+  final String unavailable;
+
+  /// A check or puzzle that waited too long.
+  final String expired;
+
+  const GateCaptchaStrings({
+    required this.language,
+    required this.checkboxLabel,
+    required this.checking,
+    required this.verified,
+    required this.checkFailed,
+    required this.puzzleTitle,
+    required this.puzzleMessage,
+    required this.slideHint,
+    required this.puzzleSolved,
+    required this.puzzleFailed,
+    required this.loading,
+    required this.loadError,
+    required this.retry,
+    required this.close,
+    required this.sliderLabel,
+    required this.offline,
+    required this.tooManyAttempts,
+    required this.unavailable,
+    required this.expired,
+  });
+
+  static const en = GateCaptchaStrings(
+    language: 'en',
+    checkboxLabel: "I'm human",
+    checking: 'Checking...',
+    verified: 'Verified',
+    checkFailed: "Couldn't check. Tap to try again.",
+    puzzleTitle: 'Quick check',
+    puzzleMessage: 'Slide the piece into place to continue.',
+    slideHint: 'Drag to complete the puzzle',
+    puzzleSolved: 'Verified',
+    puzzleFailed: 'Not quite - try again',
+    loading: 'Loading puzzle...',
+    loadError: "Couldn't load the puzzle. Check your connection.",
+    retry: 'Retry',
+    close: 'Close',
+    sliderLabel: 'Puzzle slider',
+    offline: "Couldn't connect. Check your connection.",
+    tooManyAttempts: 'Too many attempts. Wait a moment and try again.',
+    unavailable: 'Verification is unavailable right now.',
+    expired: 'This check expired. Please try again.',
+  );
+
+  static const zh = GateCaptchaStrings(
+    language: 'zh',
+    checkboxLabel: '我是真人',
+    checking: '正在验证…',
+    verified: '验证成功',
+    checkFailed: '验证失败，点击重试',
+    puzzleTitle: '安全验证',
+    puzzleMessage: '拖动滑块，将拼图移到缺口处',
+    slideHint: '拖动滑块完成拼图',
+    puzzleSolved: '验证成功',
+    puzzleFailed: '未对齐，请重试',
+    loading: '正在加载拼图…',
+    loadError: '拼图加载失败，请检查网络连接',
+    retry: '重试',
+    close: '关闭',
+    sliderLabel: '拼图滑块',
+    offline: '无法连接，请检查网络',
+    tooManyAttempts: '尝试次数过多，请稍后再试',
+    unavailable: '验证服务暂不可用',
+    expired: '验证已过期，请重试',
+  );
+
+  static const zhHant = GateCaptchaStrings(
+    language: 'zh-Hant',
+    checkboxLabel: '我是真人',
+    checking: '正在驗證…',
+    verified: '驗證成功',
+    checkFailed: '驗證失敗，點擊重試',
+    puzzleTitle: '安全驗證',
+    puzzleMessage: '拖動滑塊，將拼圖移到缺口處',
+    slideHint: '拖動滑塊完成拼圖',
+    puzzleSolved: '驗證成功',
+    puzzleFailed: '未對齊，請重試',
+    loading: '正在載入拼圖…',
+    loadError: '拼圖載入失敗，請檢查網路連線',
+    retry: '重試',
+    close: '關閉',
+    sliderLabel: '拼圖滑塊',
+    offline: '無法連線，請檢查網路',
+    tooManyAttempts: '嘗試次數過多，請稍後再試',
+    unavailable: '驗證服務暫時無法使用',
+    expired: '驗證已過期，請重試',
+  );
+
+  static const th = GateCaptchaStrings(
+    language: 'th',
+    checkboxLabel: 'ฉันเป็นมนุษย์',
+    checking: 'กำลังตรวจสอบ...',
+    verified: 'ยืนยันแล้ว',
+    checkFailed: 'ตรวจสอบไม่สำเร็จ แตะเพื่อลองอีกครั้ง',
+    puzzleTitle: 'ตรวจสอบความปลอดภัย',
+    puzzleMessage: 'เลื่อนชิ้นส่วนให้เข้าที่เพื่อดำเนินการต่อ',
+    slideHint: 'ลากเพื่อต่อภาพให้สมบูรณ์',
+    puzzleSolved: 'ยืนยันแล้ว',
+    puzzleFailed: 'ยังไม่ตรง ลองอีกครั้ง',
+    loading: 'กำลังโหลดภาพ...',
+    loadError: 'โหลดภาพไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อ',
+    retry: 'ลองอีกครั้ง',
+    close: 'ปิด',
+    sliderLabel: 'แถบเลื่อนต่อภาพ',
+    offline: 'เชื่อมต่อไม่ได้ โปรดตรวจสอบอินเทอร์เน็ต',
+    tooManyAttempts: 'ลองหลายครั้งเกินไป โปรดรอสักครู่แล้วลองใหม่',
+    unavailable: 'ระบบยืนยันตัวตนไม่พร้อมใช้งานในขณะนี้',
+    expired: 'การตรวจสอบหมดเวลา โปรดลองอีกครั้ง',
+  );
+
+  static const vi = GateCaptchaStrings(
+    language: 'vi',
+    checkboxLabel: 'Tôi là người thật',
+    checking: 'Đang kiểm tra...',
+    verified: 'Đã xác minh',
+    checkFailed: 'Không kiểm tra được. Chạm để thử lại.',
+    puzzleTitle: 'Xác minh bảo mật',
+    puzzleMessage: 'Kéo mảnh ghép vào đúng chỗ để tiếp tục.',
+    slideHint: 'Kéo để hoàn thành ghép hình',
+    puzzleSolved: 'Đã xác minh',
+    puzzleFailed: 'Chưa khớp, hãy thử lại',
+    loading: 'Đang tải hình...',
+    loadError: 'Không tải được hình. Hãy kiểm tra kết nối.',
+    retry: 'Thử lại',
+    close: 'Đóng',
+    sliderLabel: 'Thanh trượt ghép hình',
+    offline: 'Không kết nối được. Hãy kiểm tra mạng.',
+    tooManyAttempts: 'Thử quá nhiều lần. Vui lòng đợi một lát rồi thử lại.',
+    unavailable: 'Dịch vụ xác minh tạm thời không khả dụng.',
+    expired: 'Lượt kiểm tra đã hết hạn. Vui lòng thử lại.',
+  );
+
+  /// The built-in languages, by tag.
+  static const Map<String, GateCaptchaStrings> builtIn = {
+    'en': en,
+    'zh': zh,
+    'zh-Hant': zhHant,
+    'th': th,
+    'vi': vi,
+  };
+
+  /// The built-in set for a language tag such as `th`, `zh-CN`, `zh_TW`,
+  /// `zh-Hant-HK` or `vi-VN`. Unknown languages fall back to English.
+  static GateCaptchaStrings of(String? language) {
+    if (language == null || language.trim().isEmpty) return en;
+    final parts = language.trim().replaceAll('_', '-').split('-');
+    final code = parts.first.toLowerCase();
+    if (code == 'zh') {
+      final rest = parts.skip(1).map((p) => p.toLowerCase()).toSet();
+      final traditional = rest.contains('hant') || (!rest.contains('hans') && rest.intersection({'tw', 'hk', 'mo'}).isNotEmpty);
+      return traditional ? zhHant : zh;
+    }
+    return builtIn[code] ?? en;
+  }
+
+  /// The built-in set for a Flutter [Locale].
+  static GateCaptchaStrings forLocale(Locale? locale) {
+    if (locale == null) return en;
+    return of([locale.languageCode, locale.scriptCode, locale.countryCode].whereType<String>().join('-'));
+  }
+
+  /// The message to show for an error code from the GateCaptcha API
+  /// (`CAP_xxxx`), or for a connection failure when [code] is null.
+  String messageFor(String? code) {
+    switch (code) {
+      case null:
+        return offline;
+      case 'CAP_1007':
+        return tooManyAttempts;
+      case 'CAP_2001':
+        return expired;
+      default:
+        return '$unavailable ($code)';
+    }
+  }
+
+  GateCaptchaStrings copyWith({
+    String? checkboxLabel,
+    String? checking,
+    String? verified,
+    String? checkFailed,
+    String? puzzleTitle,
+    String? puzzleMessage,
+    String? slideHint,
+    String? puzzleSolved,
+    String? puzzleFailed,
+    String? loading,
+    String? loadError,
+    String? retry,
+    String? close,
+    String? sliderLabel,
+    String? offline,
+    String? tooManyAttempts,
+    String? unavailable,
+    String? expired,
+  }) =>
+      GateCaptchaStrings(
+        language: language,
+        checkboxLabel: checkboxLabel ?? this.checkboxLabel,
+        checking: checking ?? this.checking,
+        verified: verified ?? this.verified,
+        checkFailed: checkFailed ?? this.checkFailed,
+        puzzleTitle: puzzleTitle ?? this.puzzleTitle,
+        puzzleMessage: puzzleMessage ?? this.puzzleMessage,
+        slideHint: slideHint ?? this.slideHint,
+        puzzleSolved: puzzleSolved ?? this.puzzleSolved,
+        puzzleFailed: puzzleFailed ?? this.puzzleFailed,
+        loading: loading ?? this.loading,
+        loadError: loadError ?? this.loadError,
+        retry: retry ?? this.retry,
+        close: close ?? this.close,
+        sliderLabel: sliderLabel ?? this.sliderLabel,
+        offline: offline ?? this.offline,
+        tooManyAttempts: tooManyAttempts ?? this.tooManyAttempts,
+        unavailable: unavailable ?? this.unavailable,
+        expired: expired ?? this.expired,
+      );
+}
+
+/// The strings a widget should use: [strings] if the app gave a full set,
+/// else the built-in set for [language], else for the app's current locale.
+GateCaptchaStrings resolveGateCaptchaStrings(BuildContext context, {String? language, GateCaptchaStrings? strings}) {
+  if (strings != null) return strings;
+  if (language != null) return GateCaptchaStrings.of(language);
+  return GateCaptchaStrings.forLocale(Localizations.maybeLocaleOf(context) ?? PlatformDispatcher.instance.locale);
+}
