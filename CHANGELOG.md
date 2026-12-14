@@ -1,0 +1,22 @@
+# Changelog
+
+## 0.2.0
+
+- One tap: `GateCaptchaCheckbox`, a checkbox most people pass without a puzzle;
+  risky visitors get the slide puzzle in a dialog.
+- Invisible mode: `GateCaptchaOneTap` with `prepare()` and `verify(context)`
+  for screens that have their own submit button.
+- Proof-of-work solved off the UI thread while the screen is open.
+- Built-in languages: English, Simplified Chinese, Traditional Chinese, Thai,
+  Vietnamese. Follows the app's locale; `language` and `strings` to override.
+- Translated messages per API error code; `GateCaptchaException.code`.
+- Outage policy per screen: `whenUnavailable: block | letThrough`, outage
+  tokens, `onUnavailable`; 5 s connect timeout.
+- `X-Captcha-Device` header (`deviceId`), and the SDK only asks for puzzles it
+  can draw (slide).
+- Slider hint text and screen-reader labels.
+- Needs Flutter 3.22 or newer.
+
+## 0.1.0
+
+- Slide puzzle widget (`GateCaptchaWidget`), HTTP client and custom transports.

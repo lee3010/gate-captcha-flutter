@@ -1,5 +1,6 @@
 name: gate_captcha_flutter
 description: Flutter SDK for GateCaptcha - one-tap checkbox, invisible check and slide puzzle.
+repository: https://github.com/lee3010/gate-captcha-flutter
 version: 0.2.0
 publish_to: 'none'
 
