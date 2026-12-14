@@ -1,15 +1,16 @@
 name: gate_captcha_flutter
-description: Flutter widget SDK for the GateCaptcha slide-puzzle verification service.
-version: 0.1.0
+description: Flutter SDK for GateCaptcha - one-tap checkbox, invisible check and slide puzzle.
+version: 0.2.0
 publish_to: 'none'
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
-  flutter: '>=3.7.0'
+  flutter: '>=3.22.0'
 
 dependencies:
   flutter:
     sdk: flutter
+  crypto: ^3.0.3
   dio: ^5.7.0
 
 dev_dependencies:

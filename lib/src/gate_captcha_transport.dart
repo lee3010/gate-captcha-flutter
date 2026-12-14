@@ -16,3 +16,16 @@ abstract class GateCaptchaTransport {
     required List<DragPoint> dragTrail,
   });
 }
+
+/// A transport that can also run one-tap checks (`POST /v1/check/start` and
+/// `POST /v1/check/{sessionId}`). [GateCaptchaClient] implements it; a host
+/// app with its own transport adds these two calls to use one tap.
+abstract class GateCaptchaOneTapTransport implements GateCaptchaTransport {
+  Future<OneTapSession> startCheck();
+
+  Future<OneTapResult> check({
+    required String sessionId,
+    required String nonce,
+    required OneTapSignals signals,
+  });
+}

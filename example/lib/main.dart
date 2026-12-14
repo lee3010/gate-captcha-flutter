@@ -73,7 +73,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 );
               },
-              child: const Text('Show Captcha'),
+              child: const Text('Slide puzzle'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () {
+                if (_captchaIdController.text.trim().isEmpty) return;
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => OneTapDemoScreen(
+                      baseUrl: _baseUrlController.text.trim(),
+                      captchaId: _captchaIdController.text.trim(),
+                    ),
+                  ),
+                );
+              },
+              child: const Text('One tap'),
             ),
           ],
         ),
@@ -111,6 +126,50 @@ class CaptchaDemoScreen extends StatelessWidget {
             },
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A sign-up style form with the one-tap checkbox. Set the key to "One tap"
+/// in the console; most taps pass at once, risky ones get the puzzle.
+class OneTapDemoScreen extends StatefulWidget {
+  final String baseUrl;
+  final String captchaId;
+
+  const OneTapDemoScreen({super.key, required this.baseUrl, required this.captchaId});
+
+  @override
+  State<OneTapDemoScreen> createState() => _OneTapDemoScreenState();
+}
+
+class _OneTapDemoScreenState extends State<OneTapDemoScreen> {
+  String? _token;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Create account')),
+      body: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          const TextField(decoration: InputDecoration(labelText: 'Email', border: OutlineInputBorder())),
+          const SizedBox(height: 16),
+          GateCaptchaCheckbox(
+            captchaId: widget.captchaId,
+            baseUrl: widget.baseUrl,
+            onVerified: (token) => setState(() => _token = token),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: _token == null
+                ? null
+                : () => ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Send this to your server: ${_token!.substring(0, 12)}...')),
+                    ),
+            child: const Text('Sign up'),
+          ),
+        ],
       ),
     );
   }

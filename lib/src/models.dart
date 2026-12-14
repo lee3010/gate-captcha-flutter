@@ -56,3 +56,70 @@ class PuzzleVerifyResult {
 
   const PuzzleVerifyResult({required this.success, this.captchaToken});
 }
+
+/// A one-tap check, started when the checkbox appears (or when the screen
+/// opens, for the invisible flow). The device must find a `nonce` so that
+/// SHA-256 of `"$salt:$nonce"` starts with [bits] zero bits before the check
+/// is accepted - cheap for one phone, expensive for a bot farm.
+class OneTapSession {
+  final String sessionId;
+  final String salt;
+  final int bits;
+  final int expiresInSeconds;
+
+  const OneTapSession({
+    required this.sessionId,
+    required this.salt,
+    required this.bits,
+    required this.expiresInSeconds,
+  });
+
+  factory OneTapSession.fromJson(Map<String, dynamic> json) => OneTapSession(
+        sessionId: json['sessionId'] as String,
+        salt: json['salt'] as String,
+        bits: json['bits'] as int,
+        expiresInSeconds: json['expiresInSeconds'] as int? ?? 900,
+      );
+}
+
+/// What the device reports with a one-tap check. Never anything personal:
+/// timings, counts and the device's language and time zone only.
+class OneTapSignals {
+  /// Milliseconds from the checkbox appearing (or `prepare()`) to the tap.
+  final int? shownToTapMs;
+
+  /// Mouse or finger movements seen over the checkbox before the tap.
+  final int? pointerMoves;
+
+  /// True when the tap came from a finger rather than a mouse.
+  final bool? hasTouch;
+  final String? language;
+  final String? timeZone;
+
+  const OneTapSignals({
+    this.shownToTapMs,
+    this.pointerMoves,
+    this.hasTouch,
+    this.language,
+    this.timeZone,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'shownToTapMs': shownToTapMs,
+        'pointerMoves': pointerMoves,
+        'hasTouch': hasTouch,
+        'automation': false,
+        'language': language,
+        'timeZone': timeZone,
+      };
+}
+
+/// The answer to a one-tap check: either a [captchaToken] (passed, no
+/// puzzle) or a [challenge] the person must solve first.
+class OneTapResult {
+  final bool passed;
+  final String? captchaToken;
+  final PuzzleChallenge? challenge;
+
+  const OneTapResult({required this.passed, this.captchaToken, this.challenge});
+}
