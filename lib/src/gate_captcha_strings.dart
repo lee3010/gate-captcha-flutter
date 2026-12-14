@@ -51,6 +51,16 @@ class GateCaptchaStrings {
   /// A check or puzzle that waited too long.
   final String expired;
 
+  /// "Can't do this puzzle?": the link under the puzzle to the accessible
+  /// check (no puzzle, a few seconds of background work instead).
+  final String altLink;
+
+  /// Shown while the accessible check runs.
+  final String altChecking;
+
+  /// The key asks everyone to do the puzzle (`CAP_2007`).
+  final String altNotAllowed;
+
   const GateCaptchaStrings({
     required this.language,
     required this.checkboxLabel,
@@ -71,6 +81,9 @@ class GateCaptchaStrings {
     required this.tooManyAttempts,
     required this.unavailable,
     required this.expired,
+    this.altLink = "Can't do this puzzle?",
+    this.altChecking = 'Checking your device instead. This can take a few seconds.',
+    this.altNotAllowed = 'This app asks everyone to do the puzzle.',
   });
 
   static const en = GateCaptchaStrings(
@@ -115,6 +128,9 @@ class GateCaptchaStrings {
     tooManyAttempts: '尝试次数过多，请稍后再试',
     unavailable: '验证服务暂不可用',
     expired: '验证已过期，请重试',
+    altLink: '无法完成拼图？',
+    altChecking: '正在改为检查您的设备，可能需要几秒钟。',
+    altNotAllowed: '此应用要求所有人完成拼图验证。',
   );
 
   static const zhHant = GateCaptchaStrings(
@@ -137,6 +153,9 @@ class GateCaptchaStrings {
     tooManyAttempts: '嘗試次數過多，請稍後再試',
     unavailable: '驗證服務暫時無法使用',
     expired: '驗證已過期，請重試',
+    altLink: '無法完成拼圖？',
+    altChecking: '正在改為檢查您的裝置，可能需要幾秒鐘。',
+    altNotAllowed: '此應用程式要求所有人完成拼圖驗證。',
   );
 
   static const th = GateCaptchaStrings(
@@ -159,6 +178,9 @@ class GateCaptchaStrings {
     tooManyAttempts: 'ลองหลายครั้งเกินไป โปรดรอสักครู่แล้วลองใหม่',
     unavailable: 'ระบบยืนยันตัวตนไม่พร้อมใช้งานในขณะนี้',
     expired: 'การตรวจสอบหมดเวลา โปรดลองอีกครั้ง',
+    altLink: 'ทำภาพต่อนี้ไม่ได้ใช่ไหม',
+    altChecking: 'กำลังตรวจสอบอุปกรณ์ของคุณแทน อาจใช้เวลาสักครู่',
+    altNotAllowed: 'แอปนี้ให้ทุกคนทำภาพต่อ',
   );
 
   static const vi = GateCaptchaStrings(
@@ -181,6 +203,9 @@ class GateCaptchaStrings {
     tooManyAttempts: 'Thử quá nhiều lần. Vui lòng đợi một lát rồi thử lại.',
     unavailable: 'Dịch vụ xác minh tạm thời không khả dụng.',
     expired: 'Lượt kiểm tra đã hết hạn. Vui lòng thử lại.',
+    altLink: 'Không làm được ghép hình?',
+    altChecking: 'Đang kiểm tra thiết bị của bạn thay thế. Việc này có thể mất vài giây.',
+    altNotAllowed: 'Ứng dụng này yêu cầu mọi người làm ghép hình.',
   );
 
   /// The built-in languages, by tag.
@@ -200,7 +225,8 @@ class GateCaptchaStrings {
     final code = parts.first.toLowerCase();
     if (code == 'zh') {
       final rest = parts.skip(1).map((p) => p.toLowerCase()).toSet();
-      final traditional = rest.contains('hant') || (!rest.contains('hans') && rest.intersection({'tw', 'hk', 'mo'}).isNotEmpty);
+      final traditional =
+          rest.contains('hant') || (!rest.contains('hans') && rest.intersection({'tw', 'hk', 'mo'}).isNotEmpty);
       return traditional ? zhHant : zh;
     }
     return builtIn[code] ?? en;
@@ -222,6 +248,8 @@ class GateCaptchaStrings {
         return tooManyAttempts;
       case 'CAP_2001':
         return expired;
+      case 'CAP_2007':
+        return altNotAllowed;
       default:
         return '$unavailable ($code)';
     }
@@ -246,6 +274,9 @@ class GateCaptchaStrings {
     String? tooManyAttempts,
     String? unavailable,
     String? expired,
+    String? altLink,
+    String? altChecking,
+    String? altNotAllowed,
   }) =>
       GateCaptchaStrings(
         language: language,
@@ -267,6 +298,9 @@ class GateCaptchaStrings {
         tooManyAttempts: tooManyAttempts ?? this.tooManyAttempts,
         unavailable: unavailable ?? this.unavailable,
         expired: expired ?? this.expired,
+        altLink: altLink ?? this.altLink,
+        altChecking: altChecking ?? this.altChecking,
+        altNotAllowed: altNotAllowed ?? this.altNotAllowed,
       );
 }
 

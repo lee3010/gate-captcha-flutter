@@ -15,7 +15,7 @@ dependencies:
   gate_captcha_flutter:
     git:
       url: https://github.com/lee3010/gate-captcha-flutter.git
-      ref: v0.3.0
+      ref: v0.4.0
 ```
 
 Flutter 3.22 or newer. Pure Dart: Android, iOS, web and desktop.
@@ -79,6 +79,16 @@ POST /v1/token/verify
 
 A token earned on another screen is refused (`CAP_2005`), so one solved on an
 easy page can't be reused on a payout.
+
+## Accessibility
+
+The slider works with a keyboard (arrow keys, Shift for bigger steps, Enter)
+and with TalkBack and VoiceOver (swipe up or down, double tap to submit).
+People who can't do the puzzle tap **Can't do this puzzle?** and get the
+accessible check instead: a few seconds of background work, no puzzle,
+limited to a few times an hour per device. Its tokens say
+`challengeType: "accessible"`, so your server can refuse them on screens
+where it must. The key can turn it off in the GateCaptcha console.
 
 ## Test keys
 

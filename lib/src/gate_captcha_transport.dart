@@ -29,3 +29,12 @@ abstract class GateCaptchaOneTapTransport implements GateCaptchaTransport {
     required OneTapSignals signals,
   });
 }
+
+/// A transport that can swap a puzzle for the accessible check, for people
+/// who can't do the puzzle ("Can't do this puzzle?"): no puzzle, a few seconds
+/// of background work instead (`POST /v1/challenge/{challengeId}/alternative`,
+/// then answered with [check]). [GateCaptchaClient] implements it; with any
+/// other transport the link is simply not shown.
+abstract class GateCaptchaAccessibleTransport implements GateCaptchaOneTapTransport {
+  Future<OneTapSession> startAccessible(String challengeId);
+}

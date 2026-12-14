@@ -14,7 +14,7 @@ import 'models.dart';
 /// Whether [action] is a valid label: 1-32 letters, digits, `_` or `-`.
 bool isValidGateCaptchaAction(String action) => RegExp(r'^[A-Za-z0-9_-]{1,32}$').hasMatch(action);
 
-class GateCaptchaClient implements GateCaptchaOneTapTransport {
+class GateCaptchaClient implements GateCaptchaAccessibleTransport {
   final String captchaId;
 
   /// Your Android package name or iOS bundle id. Needed when the key is
@@ -144,6 +144,10 @@ class GateCaptchaClient implements GateCaptchaOneTapTransport {
       captchaToken: data?['captchaToken'] as String?,
     );
   }
+
+  @override
+  Future<OneTapSession> startAccessible(String challengeId) async =>
+      OneTapSession.fromJson(_data(await _post('/v1/challenge/$challengeId/alternative')));
 
   @override
   Future<OneTapSession> startCheck() async => OneTapSession.fromJson(_data(await _post('/v1/check/start')));

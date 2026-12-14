@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0
+
+- Accessibility: "Can't do this puzzle?" under the puzzle swaps it for the
+  accessible check (a few seconds of background work, no puzzle). Its tokens
+  say `accessible`. New `GateCaptchaAccessibleTransport`, implemented by
+  `GateCaptchaClient`; custom transports without it simply don't show the link.
+- The slider works with a keyboard (arrow keys, Shift for bigger steps,
+  Enter) and with screen readers (swipe up/down, double tap to submit).
+- New strings `altLink`, `altChecking`, `altNotAllowed` in all five languages
+  (optional in the `GateCaptchaStrings` constructor).
+
 ## 0.3.0
 
 - `action` on every widget and on `GateCaptchaClient`: a label for the screen

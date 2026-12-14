@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'gate_captcha_client.dart';
 import 'gate_captcha_outage.dart';
@@ -6,6 +7,7 @@ import 'gate_captcha_strings.dart';
 import 'gate_captcha_theme.dart';
 import 'gate_captcha_transport.dart';
 import 'models.dart';
+import 'proof_of_work.dart';
 import 'slider_track_painter.dart';
 
 /// Full-screen-or-embedded puzzle slider captcha. By default it talks to
@@ -115,6 +117,14 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
   bool _loading = true;
   bool _verifying = false;
 
+  /// The accessible check ("Can't do this puzzle?") is running.
+  bool _accessible = false;
+
+  /// The key asks everyone to do the puzzle, so the link is hidden.
+  bool _altRefused = false;
+
+  bool get _canUseAccessible => _transport is GateCaptchaAccessibleTransport && !_altRefused;
+
   double _progress = 0;
   SliderTrackState _trackState = SliderTrackState.idle;
   DateTime? _dragStartTime;
@@ -194,7 +204,74 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
     _dragTrail.add(DragPoint(canvasX, elapsedMs));
   }
 
-  Future<void> _onDragEnd(DragEndDetails details) async {
+  Future<void> _onDragEnd(DragEndDetails details) => _submit();
+
+  /// Keyboard (arrow keys) and screen readers (swipe up/down on the slider)
+  /// move the piece in steps; Enter or a double tap submits.
+  void _nudge(double delta) {
+    if (_verifying || _challenge == null || _trackState != SliderTrackState.idle) return;
+    if (_dragStartTime == null || _dragTrail.isEmpty) {
+      _dragStartTime = DateTime.now();
+      _dragTrail
+        ..clear()
+        ..add(const DragPoint(0, 0));
+    }
+    final next = (_progress + delta).clamp(0.0, 1.0);
+    setState(() => _progress = next);
+    _dragTrail.add(DragPoint(
+      next * _canvasOffsetRange(_challenge!),
+      DateTime.now().difference(_dragStartTime!).inMilliseconds.toDouble(),
+    ));
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final step = HardwareKeyboard.instance.isShiftPressed ? 0.1 : 0.02;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowRight) {
+      _nudge(step);
+    } else if (key == LogicalKeyboardKey.arrowLeft) {
+      _nudge(-step);
+    } else if ((key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.space) && _dragTrail.length > 1) {
+      _submit();
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  /// "Can't do this puzzle?": swaps the puzzle for the accessible check, a
+  /// few seconds of background work and no puzzle.
+  Future<void> _useAccessible() async {
+    final transport = _transport;
+    final challenge = _challenge;
+    if (_verifying || _accessible || challenge == null || transport is! GateCaptchaAccessibleTransport) return;
+    setState(() => _accessible = true);
+    try {
+      final session = await transport.startAccessible(challenge.challengeId);
+      final nonce = await solveProofOfWorkAsync(session.salt, session.bits);
+      final result = await transport.check(sessionId: session.sessionId, nonce: nonce, signals: const OneTapSignals());
+      if (!mounted) return;
+      if (result.passed && result.captchaToken != null) {
+        widget.onVerified(result.captchaToken!);
+        return;
+      }
+
+      setState(() => _accessible = false);
+      await _loadChallenge();
+    } catch (e) {
+      if (!mounted) return;
+      if (_letThroughOnOutage(e)) return;
+      setState(() {
+        _accessible = false;
+        if (e is GateCaptchaException && e.code == 'CAP_2007') _altRefused = true;
+        _challenge = null;
+        _loadError = e is GateCaptchaException ? (e.code ?? '') : '';
+      });
+    }
+  }
+
+  Future<void> _submit() async {
     if (_verifying || _challenge == null || _dragStartTime == null) return;
     final challenge = _challenge!;
     final offsetX = _progress * _canvasOffsetRange(challenge);
@@ -244,6 +321,29 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
   @override
   Widget build(BuildContext context) {
     final strings = resolveGateCaptchaStrings(context, language: widget.language, strings: widget.strings);
+    if (_accessible) {
+      return AspectRatio(
+        aspectRatio: 2,
+        child: Semantics(
+          liveRegion: true,
+          label: strings.altChecking,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 12),
+                  ExcludeSemantics(child: Text(strings.altChecking, textAlign: TextAlign.center)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     if (_loading && _challenge == null) {
       return AspectRatio(
         aspectRatio: 2,
@@ -370,14 +470,34 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
                     ),
                     Positioned(
                       left: _progress * (displayWidth - widget.trackHeight),
-                      child: Semantics(
-                        slider: true,
-                        label: strings.sliderLabel,
-                        value: '${(_progress * 100).round()}%',
-                        child: _SliderHandle(
-                          size: widget.trackHeight,
-                          color: widget.theme.handleColor,
-                          iconColor: widget.theme.handleIconColor,
+                      child: Focus(
+                        onKeyEvent: _onKey,
+                        child: Builder(
+                          builder: (context) => Semantics(
+                            slider: true,
+                            focused: Focus.of(context).hasFocus,
+                            label: strings.sliderLabel,
+                            value: '${(_progress * 100).round()}%',
+                            increasedValue: '${((_progress + 0.02).clamp(0.0, 1.0) * 100).round()}%',
+                            decreasedValue: '${((_progress - 0.02).clamp(0.0, 1.0) * 100).round()}%',
+                            onIncrease: () => _nudge(0.02),
+                            onDecrease: () => _nudge(-0.02),
+                            onTap: _dragTrail.length > 1 ? _submit : null,
+                            child: DecoratedBox(
+                              // A visible focus ring for keyboard users.
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                boxShadow: Focus.of(context).hasFocus
+                                    ? [BoxShadow(color: widget.theme.handleColor.withAlpha(110), spreadRadius: 3)]
+                                    : null,
+                              ),
+                              child: _SliderHandle(
+                                size: widget.trackHeight,
+                                color: widget.theme.handleColor,
+                                iconColor: widget.theme.handleIconColor,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -385,6 +505,22 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
                 ),
               ),
             ),
+            if (_canUseAccessible)
+              SizedBox(
+                width: displayWidth,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: _verifying ? null : _useAccessible,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                      minimumSize: const Size(48, 40),
+                      textStyle: const TextStyle(fontSize: 13, decoration: TextDecoration.underline),
+                    ),
+                    child: Text(strings.altLink),
+                  ),
+                ),
+              ),
           ],
         );
       },
