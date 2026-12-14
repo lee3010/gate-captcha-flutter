@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- `action` on every widget and on `GateCaptchaClient`: a label for the screen
+  (`login`, `payout`...). It travels with the token; your server can require it
+  with `expectedAction` so a token can't be reused on another screen.
+- `GateCaptchaTestKeys`: public test keys and secrets for automated tests.
+- `isValidGateCaptchaAction`.
+
 ## 0.2.0
 
 - One tap: `GateCaptchaCheckbox`, a checkbox most people pass without a puzzle;

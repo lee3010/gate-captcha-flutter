@@ -11,6 +11,9 @@ import 'models.dart';
 /// directly. This package owns its own Dio instance deliberately - it stays
 /// portable across host apps regardless of how they call their own backend
 /// internally.
+/// Whether [action] is a valid label: 1-32 letters, digits, `_` or `-`.
+bool isValidGateCaptchaAction(String action) => RegExp(r'^[A-Za-z0-9_-]{1,32}$').hasMatch(action);
+
 class GateCaptchaClient implements GateCaptchaOneTapTransport {
   final String captchaId;
 
@@ -23,6 +26,11 @@ class GateCaptchaClient implements GateCaptchaOneTapTransport {
   /// is noticed. Store a random id once and pass it here. When left out, a
   /// random id is used until the app restarts.
   final String? deviceId;
+
+  /// A label for this screen, e.g. `login` or `payout` (letters, digits,
+  /// `_` and `-`, at most 32). It travels with the token, and your server can
+  /// refuse a token earned on another screen (`expectedAction`).
+  final String? action;
   final Dio _dio;
 
   GateCaptchaClient({
@@ -30,8 +38,10 @@ class GateCaptchaClient implements GateCaptchaOneTapTransport {
     required String baseUrl,
     this.appId,
     this.deviceId,
+    this.action,
     Dio? dio,
-  }) : _dio = dio ??
+  })  : assert(action == null || isValidGateCaptchaAction(action), 'action: 1-32 letters, digits, "_" or "-"'),
+        _dio = dio ??
             Dio(BaseOptions(
               baseUrl: baseUrl,
               // Give up quickly when GateCaptcha is down, so a screen that lets
@@ -53,6 +63,7 @@ class GateCaptchaClient implements GateCaptchaOneTapTransport {
         'X-Captcha-Platform': _platform,
         'X-Captcha-Device': deviceId ?? _sessionDeviceId,
         if (appId != null && appId!.isNotEmpty) 'X-Captcha-App': appId!,
+        if (action != null && action!.isNotEmpty) 'X-Captcha-Action': action!,
       };
 
   static String get _platform {
@@ -88,7 +99,8 @@ class GateCaptchaClient implements GateCaptchaOneTapTransport {
       }
       final body = e.response?.data;
       if (body is Map && body['errorCode'] is String) {
-        throw GateCaptchaException(body['errorMessage'] as String? ?? 'Request failed.', code: body['errorCode'] as String);
+        throw GateCaptchaException(body['errorMessage'] as String? ?? 'Request failed.',
+            code: body['errorCode'] as String);
       }
       if (e.response?.statusCode == 429) {
         throw const GateCaptchaException('Too many requests.', code: 'CAP_1007');
@@ -134,8 +146,7 @@ class GateCaptchaClient implements GateCaptchaOneTapTransport {
   }
 
   @override
-  Future<OneTapSession> startCheck() async =>
-      OneTapSession.fromJson(_data(await _post('/v1/check/start')));
+  Future<OneTapSession> startCheck() async => OneTapSession.fromJson(_data(await _post('/v1/check/start')));
 
   @override
   Future<OneTapResult> check({

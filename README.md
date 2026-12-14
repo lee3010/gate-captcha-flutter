@@ -15,7 +15,7 @@ dependencies:
   gate_captcha_flutter:
     git:
       url: https://github.com/lee3010/gate-captcha-flutter.git
-      ref: v0.2.0
+      ref: v0.3.0
 ```
 
 Flutter 3.22 or newer. Pure Dart: Android, iOS, web and desktop.
@@ -37,6 +37,7 @@ GateCaptchaCheckbox(
   captchaId: 'YOUR_CAPTCHA_ID',
   appId: 'com.yourcompany.app',       // needed when the key is locked to allowed apps
   deviceId: storedInstallId,          // a random id you store once per install (recommended)
+  action: 'signup',                   // a label for this screen (optional, see below)
   onVerified: (token) => setState(() => _captchaToken = token),
 )
 ```
@@ -64,6 +65,32 @@ Future<void> onLoginPressed() async {
   }
 }
 ```
+
+## Actions
+
+Label each screen's check with `action:` (letters, digits, `_` and `-`, at
+most 32), for example `login` or `payout`. Your server then asks GateCaptcha
+to accept the token only for that screen, and only from your app:
+
+```json
+POST /v1/token/verify
+{ "captchaToken": "...", "expectedAction": "payout", "expectedSource": "com.yourcompany.app" }
+```
+
+A token earned on another screen is refused (`CAP_2005`), so one solved on an
+easy page can't be reused on a payout.
+
+## Test keys
+
+For widget tests, integration tests and local development: no account needed,
+never counted or locked out. Never ship them in a release build.
+
+| `GateCaptchaTestKeys` | Behaviour |
+|---|---|
+| `alwaysPass` | One tap passes at once |
+| `alwaysFail` | Always the puzzle; every answer fails |
+| `alwaysPuzzle` | Always the puzzle; any answer passes |
+| `secretPass` / `secretFail` / `secretSpent` | For your backend's tests: every token valid / invalid / already used |
 
 ## Slide puzzle only
 

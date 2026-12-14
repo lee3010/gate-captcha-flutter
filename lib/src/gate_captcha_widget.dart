@@ -27,6 +27,11 @@ class GateCaptchaWidget extends StatefulWidget {
   /// Android package name or iOS bundle id, sent so a key locked to allowed
   /// apps accepts this app. Unused when [transport] is given.
   final String? appId;
+
+  /// A label for this screen, e.g. `login` or `payout` (letters, digits,
+  /// `_` and `-`, at most 32). It travels with the token, and your server can
+  /// refuse a token earned on another screen (`expectedAction`).
+  final String? action;
   final GateCaptchaTransport? transport;
   final ValueChanged<String> onVerified;
   final VoidCallback? onFailed;
@@ -66,6 +71,7 @@ class GateCaptchaWidget extends StatefulWidget {
     this.captchaId,
     this.baseUrl,
     this.appId,
+    this.action,
     this.transport,
     required this.onVerified,
     this.onFailed,
@@ -99,6 +105,7 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
         captchaId: widget.captchaId!,
         baseUrl: widget.baseUrl!,
         appId: widget.appId,
+        action: widget.action,
       );
 
   PuzzleChallenge? _challenge;
@@ -167,8 +174,7 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
     }
   }
 
-  double _canvasOffsetRange(PuzzleChallenge c) =>
-      (c.canvasWidth - c.pieceWidth).toDouble();
+  double _canvasOffsetRange(PuzzleChallenge c) => (c.canvasWidth - c.pieceWidth).toDouble();
 
   void _onDragStart(DragStartDetails details) {
     if (_verifying || _trackState != SliderTrackState.idle) return;
@@ -183,8 +189,7 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
     final delta = details.primaryDelta ?? 0;
     final next = (_progress + (delta / trackWidth)).clamp(0.0, 1.0);
     final canvasX = next * _canvasOffsetRange(_challenge!);
-    final elapsedMs =
-        DateTime.now().difference(_dragStartTime!).inMilliseconds.toDouble();
+    final elapsedMs = DateTime.now().difference(_dragStartTime!).inMilliseconds.toDouble();
     setState(() => _progress = next);
     _dragTrail.add(DragPoint(canvasX, elapsedMs));
   }
@@ -330,8 +335,7 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
               width: displayWidth,
               child: GestureDetector(
                 onHorizontalDragStart: _onDragStart,
-                onHorizontalDragUpdate: (d) =>
-                    _onDragUpdate(d, displayWidth - widget.trackHeight),
+                onHorizontalDragUpdate: (d) => _onDragUpdate(d, displayWidth - widget.trackHeight),
                 onHorizontalDragEnd: _onDragEnd,
                 child: Stack(
                   children: [
@@ -407,9 +411,7 @@ class _SliderHandle extends StatelessWidget {
       decoration: BoxDecoration(
         color: color,
         shape: BoxShape.circle,
-        boxShadow: const [
-          BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))
-        ],
+        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))],
       ),
       alignment: Alignment.center,
       child: Icon(Icons.arrow_forward, size: size * 0.5, color: iconColor),
@@ -450,15 +452,11 @@ class _FeedbackBanner extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(isSuccess ? Icons.check_circle : Icons.cancel,
-                size: 16, color: Colors.white),
+            Icon(isSuccess ? Icons.check_circle : Icons.cancel, size: 16, color: Colors.white),
             const SizedBox(width: 6),
             Text(
               isSuccess ? successText : failedText,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500),
+              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500),
             ),
           ],
         ),

@@ -51,6 +51,7 @@ class GateCaptchaOneTap {
     String? baseUrl,
     String? appId,
     String? deviceId,
+    String? action,
     GateCaptchaOneTapTransport? transport,
     GateCaptchaTheme? theme,
     this.language,
@@ -67,6 +68,7 @@ class GateCaptchaOneTap {
               baseUrl: baseUrl!,
               appId: appId,
               deviceId: deviceId,
+              action: action,
             ),
         theme = theme ?? const GateCaptchaTheme();
 
@@ -226,6 +228,11 @@ class GateCaptchaCheckbox extends StatefulWidget {
   final String? baseUrl;
   final String? appId;
   final String? deviceId;
+
+  /// A label for this screen, e.g. `login` or `payout` (letters, digits,
+  /// `_` and `-`, at most 32). It travels with the token, and your server can
+  /// refuse a token earned on another screen (`expectedAction`).
+  final String? action;
   final GateCaptchaOneTapTransport? transport;
   final ValueChanged<String> onVerified;
 
@@ -260,6 +267,7 @@ class GateCaptchaCheckbox extends StatefulWidget {
     this.baseUrl,
     this.appId,
     this.deviceId,
+    this.action,
     this.transport,
     required this.onVerified,
     this.onError,
@@ -290,6 +298,7 @@ class GateCaptchaCheckboxState extends State<GateCaptchaCheckbox> {
     baseUrl: widget.baseUrl,
     appId: widget.appId,
     deviceId: widget.deviceId,
+    action: widget.action,
     transport: widget.transport,
     theme: widget.theme,
     language: widget.language,
@@ -354,7 +363,8 @@ class GateCaptchaCheckboxState extends State<GateCaptchaCheckbox> {
       _BoxState.checking => widget.checkingText ?? strings.checking,
       _BoxState.verified => widget.verifiedText ?? strings.verified,
       // No connection: "couldn't check, tap to try again"; otherwise the reason.
-      _BoxState.error => widget.errorText ?? (_errorCode == null ? strings.checkFailed : strings.messageFor(_errorCode)),
+      _BoxState.error =>
+        widget.errorText ?? (_errorCode == null ? strings.checkFailed : strings.messageFor(_errorCode)),
     };
 
     return Semantics(
