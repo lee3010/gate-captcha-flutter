@@ -31,7 +31,15 @@ class GateCaptchaClient implements GateCaptchaOneTapTransport {
     this.appId,
     this.deviceId,
     Dio? dio,
-  }) : _dio = dio ?? Dio(BaseOptions(baseUrl: baseUrl));
+  }) : _dio = dio ??
+            Dio(BaseOptions(
+              baseUrl: baseUrl,
+              // Give up quickly when GateCaptcha is down, so a screen that lets
+              // people through ("fail open") doesn't keep them waiting.
+              connectTimeout: const Duration(seconds: 5),
+              sendTimeout: const Duration(seconds: 10),
+              receiveTimeout: const Duration(seconds: 10),
+            ));
 
   static final String _sessionDeviceId = _randomId();
 
@@ -72,6 +80,12 @@ class GateCaptchaClient implements GateCaptchaOneTapTransport {
       final response = await _dio.post<Map<String, dynamic>>(path, options: Options(headers: _headers), data: data);
       return response.data;
     } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      // No answer at all, or a server error: GateCaptcha itself is down. A
+      // 4xx is GateCaptcha working and saying no, which is never an outage.
+      if (e.response == null || (status != null && status >= 500)) {
+        throw GateCaptchaException(e.message ?? 'Could not reach GateCaptcha.', isOutage: true);
+      }
       final body = e.response?.data;
       if (body is Map && body['errorCode'] is String) {
         throw GateCaptchaException(body['errorMessage'] as String? ?? 'Request failed.', code: body['errorCode'] as String);
@@ -79,7 +93,7 @@ class GateCaptchaClient implements GateCaptchaOneTapTransport {
       if (e.response?.statusCode == 429) {
         throw const GateCaptchaException('Too many requests.', code: 'CAP_1007');
       }
-      throw GateCaptchaException(e.message ?? 'Could not reach GateCaptcha.');
+      throw GateCaptchaException(e.message ?? 'Request failed.', code: 'HTTP_$status');
     }
   }
 
@@ -150,7 +164,11 @@ class GateCaptchaClient implements GateCaptchaOneTapTransport {
 class GateCaptchaException implements Exception {
   final String message;
   final String? code;
-  const GateCaptchaException(this.message, {this.code});
+
+  /// True when GateCaptcha couldn't be reached or failed on its side (no
+  /// answer, timeout, or a 5xx), as opposed to GateCaptcha answering "no".
+  final bool isOutage;
+  const GateCaptchaException(this.message, {this.code, this.isOutage = false});
 
   @override
   String toString() => code == null ? 'GateCaptchaException: $message' : 'GateCaptchaException($code): $message';

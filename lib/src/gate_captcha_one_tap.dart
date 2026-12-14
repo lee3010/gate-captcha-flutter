@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import 'gate_captcha_client.dart';
+import 'gate_captcha_outage.dart';
 import 'gate_captcha_strings.dart';
 import 'gate_captcha_theme.dart';
 import 'gate_captcha_transport.dart';
@@ -36,6 +37,15 @@ class GateCaptchaOneTap {
   /// A full set of texts, e.g. `GateCaptchaStrings.of('th').copyWith(...)`.
   final GateCaptchaStrings? strings;
 
+  /// What happens when GateCaptcha can't be reached. With
+  /// [GateCaptchaOutagePolicy.letThrough], [verify] returns an outage token
+  /// (see [GateCaptchaOutage]) instead of throwing.
+  final GateCaptchaOutagePolicy whenUnavailable;
+
+  /// Called whenever GateCaptcha couldn't be reached, whatever the policy,
+  /// e.g. to log it.
+  final ValueChanged<GateCaptchaException>? onUnavailable;
+
   GateCaptchaOneTap({
     String? captchaId,
     String? baseUrl,
@@ -45,6 +55,8 @@ class GateCaptchaOneTap {
     GateCaptchaTheme? theme,
     this.language,
     this.strings,
+    this.whenUnavailable = GateCaptchaOutagePolicy.block,
+    this.onUnavailable,
   })  : assert(
           transport != null || (captchaId != null && baseUrl != null),
           'Provide either `transport`, or both `captchaId` and `baseUrl`.',
@@ -96,7 +108,12 @@ class GateCaptchaOneTap {
       );
     } catch (e) {
       _reset();
-      throw e is GateCaptchaException ? e : GateCaptchaException('Could not reach GateCaptcha: $e');
+      final error = e is GateCaptchaException ? e : GateCaptchaException('The check failed: $e');
+      if (error.isOutage) {
+        onUnavailable?.call(error);
+        if (whenUnavailable == GateCaptchaOutagePolicy.letThrough) return GateCaptchaOutage.newToken();
+      }
+      throw error;
     }
 
     // A check works once: whatever happens next, the next verify starts fresh.
@@ -111,6 +128,8 @@ class GateCaptchaOneTap {
       theme: theme,
       language: language,
       strings: strings,
+      whenUnavailable: whenUnavailable,
+      onUnavailable: onUnavailable,
     );
   }
 
@@ -144,6 +163,8 @@ Future<String?> showGateCaptchaPuzzle(
   GateCaptchaStrings? strings,
   String? title,
   String? message,
+  GateCaptchaOutagePolicy whenUnavailable = GateCaptchaOutagePolicy.block,
+  ValueChanged<GateCaptchaException>? onUnavailable,
 }) {
   final texts = resolveGateCaptchaStrings(context, language: language, strings: strings);
   return showDialog<String>(
@@ -181,6 +202,8 @@ Future<String?> showGateCaptchaPuzzle(
                   initialChallenge: challenge,
                   theme: theme,
                   strings: texts,
+                  whenUnavailable: whenUnavailable,
+                  onUnavailable: onUnavailable,
                   onVerified: (token) => Navigator.of(dialogContext).pop(token),
                 ),
               ),
@@ -217,6 +240,14 @@ class GateCaptchaCheckbox extends StatefulWidget {
   /// A full set of texts, e.g. `GateCaptchaStrings.of('th').copyWith(...)`.
   final GateCaptchaStrings? strings;
 
+  /// What happens when GateCaptcha can't be reached: block (the default)
+  /// shows "unavailable"; letThrough ticks the box and gives [onVerified] an
+  /// outage token, so people aren't locked out during an outage.
+  final GateCaptchaOutagePolicy whenUnavailable;
+
+  /// Called whenever GateCaptcha couldn't be reached, whatever the policy.
+  final ValueChanged<GateCaptchaException>? onUnavailable;
+
   /// Override single built-in texts. Prefer [strings] for a full set.
   final String? label;
   final String? checkingText;
@@ -235,6 +266,8 @@ class GateCaptchaCheckbox extends StatefulWidget {
     GateCaptchaTheme? theme,
     this.language,
     this.strings,
+    this.whenUnavailable = GateCaptchaOutagePolicy.block,
+    this.onUnavailable,
     this.label,
     this.checkingText,
     this.verifiedText,
@@ -261,6 +294,8 @@ class GateCaptchaCheckboxState extends State<GateCaptchaCheckbox> {
     theme: widget.theme,
     language: widget.language,
     strings: widget.strings,
+    whenUnavailable: widget.whenUnavailable,
+    onUnavailable: widget.onUnavailable,
   );
 
   _BoxState _state = _BoxState.idle;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'gate_captcha_client.dart';
+import 'gate_captcha_outage.dart';
 import 'gate_captcha_strings.dart';
 import 'gate_captcha_theme.dart';
 import 'gate_captcha_transport.dart';
@@ -52,6 +53,14 @@ class GateCaptchaWidget extends StatefulWidget {
   /// fetch its own first puzzle as usual.
   final PuzzleChallenge? initialChallenge;
 
+  /// What happens when GateCaptcha can't be reached: block (the default)
+  /// shows "unavailable"; letThrough calls [onVerified] with an outage token
+  /// (see [GateCaptchaOutage]) so people aren't locked out during an outage.
+  final GateCaptchaOutagePolicy whenUnavailable;
+
+  /// Called whenever GateCaptcha couldn't be reached, whatever the policy.
+  final ValueChanged<GateCaptchaException>? onUnavailable;
+
   GateCaptchaWidget({
     super.key,
     this.captchaId,
@@ -67,6 +76,8 @@ class GateCaptchaWidget extends StatefulWidget {
     this.language,
     this.strings,
     this.initialChallenge,
+    this.whenUnavailable = GateCaptchaOutagePolicy.block,
+    this.onUnavailable,
   })  : assert(
           transport != null || (captchaId != null && baseUrl != null),
           'Provide either `transport`, or both `captchaId` and `baseUrl`.',
@@ -120,6 +131,16 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
     await _loadChallenge();
   }
 
+  /// Reports an outage and, on a screen that lets people through, finishes
+  /// with an outage token. Returns true when it did.
+  bool _letThroughOnOutage(Object error) {
+    if (error is! GateCaptchaException || !error.isOutage) return false;
+    widget.onUnavailable?.call(error);
+    if (widget.whenUnavailable != GateCaptchaOutagePolicy.letThrough) return false;
+    widget.onVerified(GateCaptchaOutage.newToken());
+    return true;
+  }
+
   Future<void> _loadChallenge() async {
     setState(() {
       _loading = true;
@@ -138,6 +159,7 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
       });
     } catch (e) {
       if (!mounted) return;
+      if (_letThroughOnOutage(e)) return;
       setState(() {
         _loadError = e is GateCaptchaException ? (e.code ?? '') : '';
         _loading = false;
@@ -180,8 +202,12 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
         offsetX: offsetX,
         dragTrail: List.of(_dragTrail),
       );
-    } catch (_) {
+    } catch (e) {
       result = null;
+      if (mounted && _letThroughOnOutage(e)) {
+        setState(() => _verifying = false);
+        return;
+      }
     }
 
     if (!mounted) return;
