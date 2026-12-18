@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import 'gate_captcha_attestation.dart';
 import 'gate_captcha_transport.dart';
 import 'models.dart';
 
@@ -31,7 +32,16 @@ class GateCaptchaClient implements GateCaptchaAccessibleTransport, GateCaptchaTa
   /// `_` and `-`, at most 32). It travels with the token, and your server can
   /// refuse a token earned on another screen (`expectedAction`).
   final String? action;
+
+  /// Makes the app attestation (Play Integrity, App Attest) when the key asks
+  /// for it. Pass one with `cloudProjectNumber` for an Android app installed
+  /// from outside Google Play.
+  final GateCaptchaAttestor attestor;
   final Dio _dio;
+
+  /// Proofs being made for started checks, by session id: started as soon as
+  /// the session arrives, so they're ready by the time of the tap.
+  final Map<String, Future<Map<String, dynamic>>> _proofs = {};
 
   GateCaptchaClient({
     required this.captchaId,
@@ -39,6 +49,7 @@ class GateCaptchaClient implements GateCaptchaAccessibleTransport, GateCaptchaTa
     this.appId,
     this.deviceId,
     this.action,
+    this.attestor = const GateCaptchaAttestor(),
     Dio? dio,
   })  : assert(action == null || isValidGateCaptchaAction(action), 'action: 1-32 letters, digits, "_" or "-"'),
         _dio = dio ??
@@ -183,7 +194,17 @@ class GateCaptchaClient implements GateCaptchaAccessibleTransport, GateCaptchaTa
       OneTapSession.fromJson(_data(await _post('/v1/challenge/$challengeId/alternative')));
 
   @override
-  Future<OneTapSession> startCheck() async => OneTapSession.fromJson(_data(await _post('/v1/check/start')));
+  Future<OneTapSession> startCheck() async {
+    final session = OneTapSession.fromJson(_data(await _post('/v1/check/start')));
+    final kind = session.attest;
+    final hash = session.attestRequestHash;
+    if (kind != null && hash != null) {
+      // Checks started and never sent shouldn't pile up.
+      if (_proofs.length >= 8) _proofs.remove(_proofs.keys.first);
+      _proofs[session.sessionId] = attestor.proof(kind, hash);
+    }
+    return session;
+  }
 
   @override
   Future<OneTapResult> check({
@@ -191,11 +212,17 @@ class GateCaptchaClient implements GateCaptchaAccessibleTransport, GateCaptchaTa
     required String nonce,
     required OneTapSignals signals,
   }) async {
+    final proof = await _proofs.remove(sessionId);
     final data = _data(await _post('/v1/check/$sessionId', {
       'nonce': nonce,
       'signals': signals.toJson(),
       'supports': gateCaptchaPuzzleTypes,
+      if (proof != null) 'attestation': proof,
     }));
+    if (data['attestReset'] == true) {
+      // GateCaptcha didn't know this device's App Attest key: make a new one next time.
+      await attestor.reset();
+    }
     final challenge = data['challenge'] as Map<String, dynamic>?;
     return OneTapResult(
       passed: data['passed'] as bool? ?? false,

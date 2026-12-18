@@ -1,5 +1,6 @@
 library gate_captcha_flutter;
 
+export 'src/gate_captcha_attestation.dart';
 export 'src/gate_captcha_client.dart';
 export 'src/gate_captcha_one_tap.dart';
 export 'src/gate_captcha_outage.dart';

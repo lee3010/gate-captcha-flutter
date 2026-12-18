@@ -15,10 +15,12 @@ dependencies:
   gate_captcha_flutter:
     git:
       url: https://github.com/lee3010/gate-captcha-flutter.git
-      ref: v0.6.0
+      ref: v0.7.0
 ```
 
-Flutter 3.22 or newer. Pure Dart: Android, iOS, web and desktop.
+Flutter 3.22 or newer. Android, iOS, web and desktop. Since 0.7.0 it is a plugin with a
+little native code for app attestation (Android: Play Integrity; iOS: App Attest, iOS 14+);
+other platforms stay pure Dart.
 
 ## How it fits together
 
@@ -89,6 +91,30 @@ accessible check instead: a few seconds of background work, no puzzle,
 limited to a few times an hour per device. Its tokens say
 `challengeType: "accessible"`, so your server can refuse them on screens
 where it must. The key can turn it off in the GateCaptcha console.
+
+## App attestation
+
+Like Firebase App Check: GateCaptcha can ask the app to prove each check comes from your
+real app, installed from the store, on a genuine device. Turn it on per key in the
+console (Key settings, App attestation): **Monitor** counts the result toward risk,
+**Enforce** gives a puzzle to every check without a valid proof.
+
+Nothing to call in the app: `GateCaptchaClient` makes the proof when the key asks for
+it and sends it with the check. Set up the platforms once:
+
+- **Android (Play Integrity):** in Play Console, App integrity, link a Google Cloud
+  project, then in Play Integrity API settings choose to manage your own response
+  encryption keys and paste both keys into the console. Apps installed from outside
+  Google Play also pass their Cloud project number:
+  `GateCaptchaClient(..., attestor: GateCaptchaAttestor(cloudProjectNumber: 123456789))`.
+- **iOS (App Attest):** add the **App Attest** capability in Xcode (entitlement
+  `com.apple.developer.devicecheck.appattest-environment` = `production`), and enter
+  your Apple Team ID in the console. Turn on "Accept development builds" while running
+  from Xcode.
+- Put the Android package name and iOS bundle id in the key's **Allowed apps**.
+
+A device that can't make a proof (no Play Store, simulator, old iPhone) still works: in
+Monitor it just doesn't get the bonus.
 
 ## Test keys
 

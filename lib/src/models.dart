@@ -117,11 +117,21 @@ class OneTapSession {
   final int bits;
   final int expiresInSeconds;
 
+  /// The app attestation GateCaptcha wants with this check
+  /// (`play_integrity` or `app_attest`), or null when the key doesn't use it.
+  final String? attest;
+
+  /// What the attestation must be bound to (the Play Integrity nonce, or the
+  /// text App Attest hashes as its client data).
+  final String? attestRequestHash;
+
   const OneTapSession({
     required this.sessionId,
     required this.salt,
     required this.bits,
     required this.expiresInSeconds,
+    this.attest,
+    this.attestRequestHash,
   });
 
   factory OneTapSession.fromJson(Map<String, dynamic> json) => OneTapSession(
@@ -129,6 +139,8 @@ class OneTapSession {
         salt: json['salt'] as String,
         bits: json['bits'] as int,
         expiresInSeconds: json['expiresInSeconds'] as int? ?? 900,
+        attest: json['attest'] as String?,
+        attestRequestHash: json['attestRequestHash'] as String?,
       );
 }
 

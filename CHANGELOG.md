@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.7.0
+
+- App attestation, like Firebase App Check: when the key's App attestation is on,
+  `GateCaptchaClient` sends a Play Integrity token (Android, classic request with the
+  check's hash as nonce) or an App Attest attestation/assertion (iOS 14+) with the
+  one-tap check. The proof is started as soon as the check starts, so the tap doesn't
+  wait for it, and a device that can't make one sends `unavailable` instead of failing.
+- The package is now a Flutter plugin (Kotlin and Swift code for attestation). Other
+  platforms are unchanged.
+- `GateCaptchaAttestor` (`cloudProjectNumber` for apps from outside Google Play,
+  `timeout`), `GateCaptchaClient.attestor`, `OneTapSession.attest` and
+  `attestRequestHash`.
+
 ## 0.6.0
 
 - The tap puzzles: Tap in order and Win the line (a three-in-a-row board; tap the square
