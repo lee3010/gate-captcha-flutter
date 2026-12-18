@@ -66,6 +66,16 @@ class GateCaptchaStrings {
   final String privacy;
   final String terms;
 
+  /// Tap in order: shown before the strip of icons to tap.
+  final String clickInstruction;
+
+  /// Win the line: "You are [piece]. Tap the square that wins."
+  final String lineYouAre;
+  final String lineInstruction;
+
+  /// Screen-reader label of the picture in the tap puzzles.
+  final String tapPictureLabel;
+
   const GateCaptchaStrings({
     required this.language,
     required this.checkboxLabel,
@@ -91,6 +101,10 @@ class GateCaptchaStrings {
     this.altNotAllowed = 'This app asks everyone to do the puzzle.',
     this.privacy = 'Privacy',
     this.terms = 'Terms',
+    this.clickInstruction = 'Tap the icons in this order:',
+    this.lineYouAre = 'You are',
+    this.lineInstruction = 'Tap the square that wins.',
+    this.tapPictureLabel = "Puzzle picture. If you can't tap it, use \"Can't do this puzzle?\" below.",
   });
 
   static const en = GateCaptchaStrings(
@@ -140,6 +154,10 @@ class GateCaptchaStrings {
     altNotAllowed: '此应用要求所有人完成拼图验证。',
     privacy: '隐私',
     terms: '条款',
+    clickInstruction: '请按以下顺序点击图标：',
+    lineYouAre: '你是',
+    lineInstruction: '点击能连成一线的格子。',
+    tapPictureLabel: '拼图图片。如无法点击，请使用下方的“无法完成拼图？”。',
   );
 
   static const zhHant = GateCaptchaStrings(
@@ -167,6 +185,10 @@ class GateCaptchaStrings {
     altNotAllowed: '此應用程式要求所有人完成拼圖驗證。',
     privacy: '隱私',
     terms: '條款',
+    clickInstruction: '請按以下順序點擊圖示：',
+    lineYouAre: '你是',
+    lineInstruction: '點擊能連成一線的格子。',
+    tapPictureLabel: '拼圖圖片。如無法點擊，請使用下方的「無法完成拼圖？」。',
   );
 
   static const th = GateCaptchaStrings(
@@ -194,6 +216,10 @@ class GateCaptchaStrings {
     altNotAllowed: 'แอปนี้ให้ทุกคนทำภาพต่อ',
     privacy: 'ความเป็นส่วนตัว',
     terms: 'ข้อกำหนด',
+    clickInstruction: 'แตะไอคอนตามลำดับนี้:',
+    lineYouAre: 'คุณคือ',
+    lineInstruction: 'แตะช่องที่ทำให้ชนะ',
+    tapPictureLabel: 'ภาพปริศนา หากแตะไม่ได้ ให้ใช้ "ทำภาพต่อนี้ไม่ได้ใช่ไหม" ด้านล่าง',
   );
 
   static const vi = GateCaptchaStrings(
@@ -221,6 +247,10 @@ class GateCaptchaStrings {
     altNotAllowed: 'Ứng dụng này yêu cầu mọi người làm ghép hình.',
     privacy: 'Quyền riêng tư',
     terms: 'Điều khoản',
+    clickInstruction: 'Chạm các biểu tượng theo thứ tự này:',
+    lineYouAre: 'Bạn là',
+    lineInstruction: 'Chạm vào ô giúp bạn thắng.',
+    tapPictureLabel: 'Hình ghép. Nếu không chạm được, hãy dùng "Không làm được ghép hình?" bên dưới.',
   );
 
   /// The built-in languages, by tag.
@@ -294,6 +324,10 @@ class GateCaptchaStrings {
     String? altNotAllowed,
     String? privacy,
     String? terms,
+    String? clickInstruction,
+    String? lineYouAre,
+    String? lineInstruction,
+    String? tapPictureLabel,
   }) =>
       GateCaptchaStrings(
         language: language,
@@ -320,6 +354,10 @@ class GateCaptchaStrings {
         altNotAllowed: altNotAllowed ?? this.altNotAllowed,
         privacy: privacy ?? this.privacy,
         terms: terms ?? this.terms,
+        clickInstruction: clickInstruction ?? this.clickInstruction,
+        lineYouAre: lineYouAre ?? this.lineYouAre,
+        lineInstruction: lineInstruction ?? this.lineInstruction,
+        tapPictureLabel: tapPictureLabel ?? this.tapPictureLabel,
       );
 }
 

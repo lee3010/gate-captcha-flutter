@@ -1,8 +1,8 @@
 # gate_captcha_flutter
 
 Flutter SDK for **GateCaptcha**: a one-tap "I'm human" checkbox that most people pass
-without a puzzle, an invisible check for your own buttons, and a slide puzzle for visitors
-who look risky.
+without a puzzle, an invisible check for your own buttons, and a puzzle for visitors who
+look risky: the slide puzzle, Tap in order or Win the line, as the key's puzzle mix says.
 
 The SDK needs a GateCaptcha server and a **captcha id** from the GateCaptcha console. It
 does nothing on its own. Websites use the web SDK instead (`/v1/gatecaptcha.js`, served by
@@ -15,7 +15,7 @@ dependencies:
   gate_captcha_flutter:
     git:
       url: https://github.com/lee3010/gate-captcha-flutter.git
-      ref: v0.5.0
+      ref: v0.6.0
 ```
 
 Flutter 3.22 or newer. Pure Dart: Android, iOS, web and desktop.
@@ -102,10 +102,23 @@ never counted or locked out. Never ship them in a release build.
 | `alwaysPuzzle` | Always the puzzle; any answer passes |
 | `secretPass` / `secretFail` / `secretSpent` | For your backend's tests: every token valid / invalid / already used |
 
-## Slide puzzle only
+## Puzzle only
 
 `GateCaptchaWidget(...)` draws the puzzle inline, and `showGateCaptchaPuzzle(...)` opens it
 in a dialog. Both take the same `captchaId`, `baseUrl`, `transport` and language options.
+
+Which puzzle appears is set per key in the GateCaptcha console (Key settings, Puzzles): an
+adaptive mix that moves to harder puzzles after repeated failures, or one puzzle only. The
+SDK draws all three:
+
+| Puzzle | What people do |
+|---|---|
+| Slide puzzle | Drag the piece into the gap |
+| Tap in order | Tap the icons in the order shown above the picture |
+| Win the line | "You are [piece]": tap the square that completes three in a row |
+
+`onChallenge:` is called each time a new puzzle appears, if you show your own instruction
+above the widget.
 
 ## Languages
 
@@ -142,7 +155,10 @@ when your server can't reach GateCaptcha either does it apply the same rule as t
 If devices can't reach GateCaptcha directly, implement `GateCaptchaOneTapTransport`
 (`startCheck`, `check`, `fetchChallenge`, `verify`) to route the calls through your API,
 and pass it as `transport:`. Keep the request bodies and the `X-Captcha-*` headers as
-`GateCaptchaClient` sends them.
+`GateCaptchaClient` sends them. To get the tap puzzles too, also implement
+`GateCaptchaTapTransport` (`verifyTaps`, the same verify call with `{ "clicks": [...] }`)
+and send `supports: gateCaptchaPuzzleTypes` when asking for a puzzle; without it, ask for
+`supports: ['slide']`.
 
 ## Look
 

@@ -10,7 +10,8 @@ import 'models.dart';
 import 'proof_of_work.dart';
 import 'slider_track_painter.dart';
 
-/// Full-screen-or-embedded puzzle slider captcha. By default it talks to
+/// Full-screen-or-embedded puzzle captcha: the slide puzzle, or the tap
+/// puzzles (Tap in order, Win the line) when the key's puzzle mix serves one. By default it talks to
 /// GateCaptcha directly over HTTP via [GateCaptchaClient] (pass [captchaId]
 /// + [baseUrl]) - fine when the device can reach GateCaptcha directly. If
 /// GateCaptcha itself isn't internet-reachable (e.g. it only accepts calls
@@ -68,6 +69,11 @@ class GateCaptchaWidget extends StatefulWidget {
   /// Called whenever GateCaptcha couldn't be reached, whatever the policy.
   final ValueChanged<GateCaptchaException>? onUnavailable;
 
+  /// Called each time a new puzzle appears, e.g. to change the instruction
+  /// above the widget: an adaptive key can switch from the slide puzzle to a
+  /// tap puzzle after failures.
+  final ValueChanged<PuzzleChallenge>? onChallenge;
+
   /// Whether the app passed its own [theme]; if not, the key's accent colour
   /// (from its branding) is used.
   final bool _themeGiven;
@@ -90,6 +96,7 @@ class GateCaptchaWidget extends StatefulWidget {
     this.initialChallenge,
     this.whenUnavailable = GateCaptchaOutagePolicy.block,
     this.onUnavailable,
+    this.onChallenge,
   })  : assert(
           transport != null || (captchaId != null && baseUrl != null),
           'Provide either `transport`, or both `captchaId` and `baseUrl`.',
@@ -143,6 +150,13 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
   DateTime? _dragStartTime;
   final List<DragPoint> _dragTrail = [];
 
+  /// Tap puzzles: the taps so far and when the puzzle appeared.
+  final List<TapPoint> _taps = [];
+  DateTime _shownAt = DateTime.now();
+
+  /// A tap puzzle arrived but the transport can't send a tap answer.
+  static const _unsupportedCode = 'unsupported_puzzle';
+
   @override
   void initState() {
     super.initState();
@@ -155,6 +169,7 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
     if (widget.initialChallenge != null) {
       _challenge = widget.initialChallenge;
       _loading = false;
+      if (!_canShow(_challenge!)) _loadError = _unsupportedCode;
     } else {
       _loadChallenge();
     }
@@ -184,6 +199,7 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
       _progress = 0;
       _trackState = SliderTrackState.idle;
       _dragTrail.clear();
+      _taps.clear();
     });
 
     try {
@@ -192,13 +208,41 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
       setState(() {
         _challenge = challenge;
         _loading = false;
+        _shownAt = DateTime.now();
+        if (!_canShow(challenge)) _loadError = _unsupportedCode;
       });
+      widget.onChallenge?.call(challenge);
     } catch (e) {
       if (!mounted) return;
       if (_letThroughOnOutage(e)) return;
       setState(() {
         _loadError = e is GateCaptchaException ? (e.code ?? '') : '';
         _loading = false;
+      });
+    }
+  }
+
+  bool _canShow(PuzzleChallenge c) => !c.isTap || _transport is GateCaptchaTapTransport;
+
+  /// A tap on the picture of a tap puzzle, in display pixels at [scale].
+  void _onTap(TapUpDetails details, double scale) {
+    final challenge = _challenge;
+    if (_verifying || challenge == null || _trackState != SliderTrackState.idle) return;
+    if (_taps.length >= challenge.clickCount) return;
+    final p = details.localPosition;
+    setState(() => _taps.add(TapPoint(
+          (p.dx / scale).clamp(0, challenge.canvasWidth).toDouble(),
+          (p.dy / scale).clamp(0, challenge.canvasHeight).toDouble(),
+          DateTime.now().difference(_shownAt).inMilliseconds.toDouble(),
+        )));
+    if (_taps.length == challenge.clickCount) {
+      // A short pause so the last marker is seen before the answer goes.
+      Future.delayed(const Duration(milliseconds: 250), () {
+        if (mounted && identical(_challenge, challenge))
+          _send(
+              challenge,
+              () => (_transport as GateCaptchaTapTransport)
+                  .verifyTaps(challengeId: challenge.challengeId, taps: List.of(_taps)));
       });
     }
   }
@@ -294,15 +338,23 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
     if (_verifying || _challenge == null || _dragStartTime == null) return;
     final challenge = _challenge!;
     final offsetX = _progress * _canvasOffsetRange(challenge);
-
-    setState(() => _verifying = true);
-    PuzzleVerifyResult? result;
-    try {
-      result = await _transport.verify(
+    await _send(
+      challenge,
+      () => _transport.verify(
         challengeId: challenge.challengeId,
         offsetX: offsetX,
         dragTrail: List.of(_dragTrail),
-      );
+      ),
+    );
+  }
+
+  /// Sends an answer and shows the result: a token, or a fresh puzzle.
+  Future<void> _send(PuzzleChallenge challenge, Future<PuzzleVerifyResult> Function() call) async {
+    if (_verifying) return;
+    setState(() => _verifying = true);
+    PuzzleVerifyResult? result;
+    try {
+      result = await call();
     } catch (e) {
       result = null;
       if (mounted && _letThroughOnOutage(e)) {
@@ -396,6 +448,7 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
     }
 
     final challenge = _challenge!;
+    if (challenge.isTap) return _buildTap(challenge, strings);
     return LayoutBuilder(
       builder: (context, constraints) {
         final displayWidth = constraints.maxWidth;
@@ -524,27 +577,145 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
                 ),
               ),
             ),
-            if (_canUseAccessible)
-              SizedBox(
-                width: displayWidth,
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton(
-                    onPressed: _verifying ? null : _useAccessible,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                      minimumSize: const Size(48, 40),
-                      textStyle: const TextStyle(fontSize: 13, decoration: TextDecoration.underline),
-                    ),
-                    child: Text(strings.altLink),
-                  ),
-                ),
-              ),
+            if (_canUseAccessible) _altLink(displayWidth, strings),
           ],
         );
       },
     );
   }
+
+  Widget _altLink(double width, GateCaptchaStrings strings) => SizedBox(
+        width: width,
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: _verifying ? null : _useAccessible,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              minimumSize: const Size(48, 40),
+              textStyle: const TextStyle(fontSize: 13, decoration: TextDecoration.underline),
+            ),
+            child: Text(strings.altLink),
+          ),
+        ),
+      );
+
+  /// Tap in order and Win the line: the instruction with its prompt image,
+  /// then the picture to tap, with a marker on each tap.
+  Widget _buildTap(PuzzleChallenge challenge, GateCaptchaStrings strings) {
+    final line = challenge.type == 'line';
+    final textStyle = TextStyle(fontSize: 13, color: _theme.hintColor);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final displayWidth = constraints.maxWidth;
+        final scale = displayWidth / challenge.canvasWidth;
+        final displayHeight = challenge.canvasHeight * scale;
+        // The prompt keeps a readable size whatever the widget's width.
+        final promptHeight = challenge.promptHeight == 0 ? 28.0 : (challenge.promptHeight * scale).clamp(24.0, 36.0);
+        final promptWidth =
+            challenge.promptHeight == 0 ? null : challenge.promptWidth * promptHeight / challenge.promptHeight;
+        const marker = 26.0;
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              container: true,
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  Text(line ? strings.lineYouAre : strings.clickInstruction, style: textStyle),
+                  if (challenge.promptImage != null)
+                    ExcludeSemantics(
+                      child: Image.memory(challenge.promptImage!,
+                          height: promptHeight, width: promptWidth, gaplessPlayback: true),
+                    ),
+                  if (line) Text(strings.lineInstruction, style: textStyle),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(_theme.borderRadius),
+              child: Semantics(
+                image: true,
+                label: strings.tapPictureLabel,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (d) => _onTap(d, scale),
+                  child: SizedBox(
+                    width: displayWidth,
+                    height: displayHeight,
+                    child: Stack(
+                      children: [
+                        Image.memory(
+                          challenge.backgroundImage,
+                          width: displayWidth,
+                          height: displayHeight,
+                          fit: BoxFit.fill,
+                          gaplessPlayback: true,
+                        ),
+                        for (var i = 0; i < _taps.length; i++)
+                          Positioned(
+                            left: _taps[i].x * scale - marker / 2,
+                            top: _taps[i].y * scale - marker / 2,
+                            child: IgnorePointer(
+                              child:
+                                  _TapMarker(size: marker, color: _theme.handleColor, label: line ? null : '${i + 1}'),
+                            ),
+                          ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: _FeedbackBanner(
+                            state: _trackState,
+                            theme: _theme,
+                            successText: widget.successText ?? strings.puzzleSolved,
+                            failedText: widget.failedText ?? strings.puzzleFailed,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (_canUseAccessible) ...[const SizedBox(height: 4), _altLink(displayWidth, strings)],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Where the person tapped: a filled dot with a white ring, numbered for Tap
+/// in order.
+class _TapMarker extends StatelessWidget {
+  final double size;
+  final Color color;
+  final String? label;
+
+  const _TapMarker({required this.size, required this.color, this.label});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 2),
+          boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 4, offset: Offset(0, 1))],
+        ),
+        child: label == null
+            ? null
+            : Text(label!, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+      );
 }
 
 class _SliderHandle extends StatelessWidget {

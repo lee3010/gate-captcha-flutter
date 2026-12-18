@@ -15,7 +15,7 @@ import 'proof_of_work.dart';
 /// One tap without a checkbox ("invisible"), for screens that already have a
 /// submit button: call [prepare] when the screen opens and [verify] when the
 /// person taps your button. Most people pass straight away; a risky visitor
-/// gets the slide puzzle in a dialog first.
+/// gets a puzzle in a dialog first.
 ///
 /// ```dart
 /// final captcha = GateCaptchaOneTap(captchaId: '...', baseUrl: '...')..prepare();
@@ -180,9 +180,10 @@ class _Prepared {
   const _Prepared(this.session, this.nonce);
 }
 
-/// Shows the slide puzzle in a centred dialog and returns the captchaToken,
-/// or null when the person closes it. Texts follow the app's locale unless
-/// [language], [strings], [title] or [message] say otherwise.
+/// Shows the puzzle in a centred dialog and returns the captchaToken, or null
+/// when the person closes it. Texts follow the app's locale unless
+/// [language], [strings], [title] or [message] say otherwise; [message] is
+/// the slide puzzle's instruction (the tap puzzles show their own).
 Future<String?> showGateCaptchaPuzzle(
   BuildContext context, {
   required GateCaptchaTransport transport,
@@ -196,6 +197,8 @@ Future<String?> showGateCaptchaPuzzle(
   ValueChanged<GateCaptchaException>? onUnavailable,
 }) {
   final texts = resolveGateCaptchaStrings(context, language: language, strings: strings);
+  // An adaptive key can move from the slide puzzle to a tap puzzle inside the dialog.
+  final current = ValueNotifier<PuzzleChallenge>(challenge);
   return showDialog<String>(
     context: context,
     builder: (dialogContext) => Dialog(
@@ -220,9 +223,14 @@ Future<String?> showGateCaptchaPuzzle(
                   ),
                 ],
               ),
-              Padding(
-                padding: const EdgeInsets.only(right: 8, bottom: 14),
-                child: Text(message ?? texts.puzzleMessage, style: Theme.of(dialogContext).textTheme.bodySmall),
+              ValueListenableBuilder<PuzzleChallenge>(
+                valueListenable: current,
+                builder: (_, shown, __) => shown.isTap
+                    ? const SizedBox(height: 6)
+                    : Padding(
+                        padding: const EdgeInsets.only(right: 8, bottom: 14),
+                        child: Text(message ?? texts.puzzleMessage, style: Theme.of(dialogContext).textTheme.bodySmall),
+                      ),
               ),
               Padding(
                 padding: const EdgeInsets.only(right: 8),
@@ -233,6 +241,7 @@ Future<String?> showGateCaptchaPuzzle(
                   strings: texts,
                   whenUnavailable: whenUnavailable,
                   onUnavailable: onUnavailable,
+                  onChallenge: (c) => current.value = c,
                   onVerified: (token) => Navigator.of(dialogContext).pop(token),
                 ),
               ),
@@ -241,14 +250,14 @@ Future<String?> showGateCaptchaPuzzle(
         ),
       ),
     ),
-  );
+  ).whenComplete(current.dispose);
 }
 
 enum _BoxState { idle, checking, verified, error }
 
 /// The one-tap checkbox: "I'm human" with a box to tick, like the checkbox
 /// captchas on most sign-up forms. Most people pass with that one tap; a
-/// risky visitor gets the slide puzzle in a dialog first. [onVerified] gets
+/// risky visitor gets a puzzle in a dialog first. [onVerified] gets
 /// a one-time captchaToken for your server to check with GateCaptcha.
 class GateCaptchaCheckbox extends StatefulWidget {
   final String? captchaId;

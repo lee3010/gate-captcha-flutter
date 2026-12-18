@@ -2,12 +2,23 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' show Color;
 
+/// The puzzle types this SDK can draw, sent as `supports` when asking for a
+/// challenge. A custom transport that asks its own backend for challenges
+/// should pass these along so the key's puzzle mix works in the app.
+const List<String> gateCaptchaPuzzleTypes = ['slide', 'click', 'line'];
+
 /// A single generated puzzle. All pixel fields (`pieceY`, `pieceWidth`,
 /// `canvasWidth`, ...) are in the server's own canvas coordinate space - the
 /// widget must report drag offsets back in that same space, not raw on-screen
 /// pixels, since the host app may render this at any size.
+///
+/// [type] is `slide` (drag the piece; the piece fields are set), `click` (tap
+/// the icons in the order shown in [promptImage]) or `line` (Win the line:
+/// [promptImage] is the player's piece; tap the square that wins). The tap
+/// types are answered with [TapPoint]s, [clickCount] of them.
 class PuzzleChallenge {
   final String challengeId;
+  final String type;
   final Uint8List backgroundImage;
   final Uint8List pieceImage;
   final int pieceY;
@@ -15,6 +26,15 @@ class PuzzleChallenge {
   final int pieceHeight;
   final int canvasWidth;
   final int canvasHeight;
+
+  /// Tap types only: the strip of icons to tap in order (`click`) or the
+  /// player's piece (`line`), and its size in canvas pixels.
+  final Uint8List? promptImage;
+  final int promptWidth;
+  final int promptHeight;
+
+  /// Tap types only: how many taps answer the puzzle.
+  final int clickCount;
 
   const PuzzleChallenge({
     required this.challengeId,
@@ -25,18 +45,47 @@ class PuzzleChallenge {
     required this.pieceHeight,
     required this.canvasWidth,
     required this.canvasHeight,
+    this.type = 'slide',
+    this.promptImage,
+    this.promptWidth = 0,
+    this.promptHeight = 0,
+    this.clickCount = 0,
   });
 
-  factory PuzzleChallenge.fromJson(Map<String, dynamic> json) => PuzzleChallenge(
-        challengeId: json['challengeId'] as String,
-        backgroundImage: base64Decode(json['backgroundImageBase64'] as String),
-        pieceImage: base64Decode(json['pieceImageBase64'] as String),
-        pieceY: json['pieceY'] as int,
-        pieceWidth: json['pieceWidth'] as int,
-        pieceHeight: json['pieceHeight'] as int,
-        canvasWidth: json['canvasWidth'] as int,
-        canvasHeight: json['canvasHeight'] as int,
-      );
+  /// Answered by tapping the picture rather than dragging a piece.
+  bool get isTap => type == 'click' || type == 'line';
+
+  factory PuzzleChallenge.fromJson(Map<String, dynamic> json) {
+    final piece = json['pieceImageBase64'] as String?;
+    final prompt = json['promptImageBase64'] as String?;
+    return PuzzleChallenge(
+      challengeId: json['challengeId'] as String,
+      type: json['type'] as String? ?? 'slide',
+      backgroundImage: base64Decode(json['backgroundImageBase64'] as String),
+      pieceImage: piece == null ? Uint8List(0) : base64Decode(piece),
+      pieceY: json['pieceY'] as int? ?? 0,
+      pieceWidth: json['pieceWidth'] as int? ?? 0,
+      pieceHeight: json['pieceHeight'] as int? ?? 0,
+      canvasWidth: json['canvasWidth'] as int,
+      canvasHeight: json['canvasHeight'] as int,
+      promptImage: prompt == null ? null : base64Decode(prompt),
+      promptWidth: json['promptWidth'] as int? ?? 0,
+      promptHeight: json['promptHeight'] as int? ?? 0,
+      clickCount: json['clickCount'] as int? ?? 0,
+    );
+  }
+}
+
+/// One tap on a tap-type puzzle: where (canvas pixels) and when (ms since the
+/// puzzle appeared). Mirrors the server's `ClickPoint` DTO.
+class TapPoint {
+  final double x;
+  final double y;
+  final double t;
+
+  const TapPoint(this.x, this.y, this.t);
+
+  Map<String, dynamic> toJson() => {'x': x, 'y': y, 't': t};
 }
 
 /// One sample of the drag gesture: horizontal offset and elapsed time (ms)

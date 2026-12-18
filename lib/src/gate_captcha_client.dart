@@ -14,7 +14,7 @@ import 'models.dart';
 /// Whether [action] is a valid label: 1-32 letters, digits, `_` or `-`.
 bool isValidGateCaptchaAction(String action) => RegExp(r'^[A-Za-z0-9_-]{1,32}$').hasMatch(action);
 
-class GateCaptchaClient implements GateCaptchaAccessibleTransport, GateCaptchaBrandingSource {
+class GateCaptchaClient implements GateCaptchaAccessibleTransport, GateCaptchaTapTransport, GateCaptchaBrandingSource {
   final String captchaId;
 
   /// Your Android package name or iOS bundle id. Needed when the key is
@@ -120,9 +120,8 @@ class GateCaptchaClient implements GateCaptchaAccessibleTransport, GateCaptchaBr
 
   @override
   Future<PuzzleChallenge> fetchChallenge() async {
-    // This SDK draws the slide puzzle only, so never ask for another kind.
     final body = await _post('/v1/challenge', {
-      'supports': ['slide'],
+      'supports': gateCaptchaPuzzleTypes,
     });
     return PuzzleChallenge.fromJson(_data(body));
   }
@@ -138,6 +137,18 @@ class GateCaptchaClient implements GateCaptchaAccessibleTransport, GateCaptchaBr
       'dragTrail': dragTrail.map((p) => p.toJson()).toList(),
     });
     // A wrong answer is a normal result, not an error.
+    final data = body?['data'] as Map<String, dynamic>?;
+    return PuzzleVerifyResult(
+      success: body?['isSuccess'] == true && (data?['success'] as bool? ?? false),
+      captchaToken: data?['captchaToken'] as String?,
+    );
+  }
+
+  @override
+  Future<PuzzleVerifyResult> verifyTaps({required String challengeId, required List<TapPoint> taps}) async {
+    final body = await _post('/v1/challenge/$challengeId/verify', {
+      'clicks': taps.map((p) => p.toJson()).toList(),
+    });
     final data = body?['data'] as Map<String, dynamic>?;
     return PuzzleVerifyResult(
       success: body?['isSuccess'] == true && (data?['success'] as bool? ?? false),
@@ -183,7 +194,7 @@ class GateCaptchaClient implements GateCaptchaAccessibleTransport, GateCaptchaBr
     final data = _data(await _post('/v1/check/$sessionId', {
       'nonce': nonce,
       'signals': signals.toJson(),
-      'supports': ['slide'],
+      'supports': gateCaptchaPuzzleTypes,
     }));
     final challenge = data['challenge'] as Map<String, dynamic>?;
     return OneTapResult(

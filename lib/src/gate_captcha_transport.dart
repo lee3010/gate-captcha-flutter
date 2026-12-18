@@ -17,6 +17,17 @@ abstract class GateCaptchaTransport {
   });
 }
 
+/// A transport that can answer the tap puzzles (Tap in order and Win the
+/// line) with `{ "clicks": [...] }` on the same verify call. [GateCaptchaClient]
+/// implements it. A custom transport without it should ask its backend for
+/// `supports: ['slide']` only, since the widget can't send a tap answer.
+abstract class GateCaptchaTapTransport implements GateCaptchaTransport {
+  Future<PuzzleVerifyResult> verifyTaps({
+    required String challengeId,
+    required List<TapPoint> taps,
+  });
+}
+
 /// A transport that can also run one-tap checks (`POST /v1/check/start` and
 /// `POST /v1/check/{sessionId}`). [GateCaptchaClient] implements it; a host
 /// app with its own transport adds these two calls to use one tap.

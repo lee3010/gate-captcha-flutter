@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.0
+
+- The tap puzzles: Tap in order and Win the line (a three-in-a-row board; tap the square
+  that wins). Keys set to an adaptive mix or a single tap puzzle now show it in the app
+  instead of falling back to the slide puzzle.
+- `GateCaptchaClient` now asks for `supports: gateCaptchaPuzzleTypes` (`slide`, `click`,
+  `line`) and implements the new `GateCaptchaTapTransport` (`verifyTaps`).
+- `PuzzleChallenge` gains `type`, `isTap`, `promptImage`, `promptWidth`, `promptHeight`,
+  `clickCount`; `TapPoint` is a tap answer. Existing constructor calls still work.
+- `onChallenge` on `GateCaptchaWidget`; the puzzle dialog hides the slide instruction while
+  a tap puzzle is shown.
+- New strings `clickInstruction`, `lineYouAre`, `lineInstruction`, `tapPictureLabel` in all
+  five languages (optional in the `GateCaptchaStrings` constructor).
+- A custom transport without `GateCaptchaTapTransport` that is sent a tap puzzle shows
+  "unavailable (unsupported_puzzle)" instead of failing.
+
 ## 0.5.0
 
 - Branding from the GateCaptcha console: the key's accent colour (unless the app passes
