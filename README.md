@@ -2,7 +2,7 @@
 
 Flutter SDK for **GateCaptcha**: a one-tap "I'm human" checkbox that most people pass
 without a puzzle, an invisible check for your own buttons, and a puzzle for visitors who
-look risky: the slide puzzle, Tap in order or Win the line, as the key's puzzle mix says.
+look risky: the slide puzzle, Tap in order, Win the line or Rotate, as the key's puzzle mix says.
 
 The SDK needs a GateCaptcha server and a **captcha id** from the GateCaptcha console. It
 does nothing on its own. Websites use the web SDK instead (`/v1/gatecaptcha.js`, served by
@@ -15,7 +15,7 @@ dependencies:
   gate_captcha_flutter:
     git:
       url: https://github.com/lee3010/gate-captcha-flutter.git
-      ref: v0.7.1
+      ref: v0.8.0
 ```
 
 Flutter 3.22 or newer. Android, iOS, web and desktop. Since 0.7.0 it is a plugin with a

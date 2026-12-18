@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0
+
+- The Rotate challenge: turn the round picture upright with the slider. Keys whose
+  challenges include Rotate now show it in the app; `gateCaptchaPuzzleTypes` includes
+  `rotate`, and the answer is sent as the turn in degrees.
+- `PuzzleChallenge.isRotate`; new string `rotateInstruction` in all five languages
+  (optional in the `GateCaptchaStrings` constructor).
+
 ## 0.7.1
 
 - The slider drag sends its vertical wobble (`DragPoint.y`), which GateCaptcha uses to

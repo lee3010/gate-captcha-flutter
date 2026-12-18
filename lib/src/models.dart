@@ -5,7 +5,7 @@ import 'dart:ui' show Color;
 /// The puzzle types this SDK can draw, sent as `supports` when asking for a
 /// challenge. A custom transport that asks its own backend for challenges
 /// should pass these along so the key's puzzle mix works in the app.
-const List<String> gateCaptchaPuzzleTypes = ['slide', 'click', 'line'];
+const List<String> gateCaptchaPuzzleTypes = ['slide', 'click', 'line', 'rotate'];
 
 /// A single generated puzzle. All pixel fields (`pieceY`, `pieceWidth`,
 /// `canvasWidth`, ...) are in the server's own canvas coordinate space - the
@@ -54,6 +54,10 @@ class PuzzleChallenge {
 
   /// Answered by tapping the picture rather than dragging a piece.
   bool get isTap => type == 'click' || type == 'line';
+
+  /// Rotate: turn the round picture upright with the slider. The answer
+  /// sent is the turn in degrees (0-360).
+  bool get isRotate => type == 'rotate';
 
   factory PuzzleChallenge.fromJson(Map<String, dynamic> json) {
     final piece = json['pieceImageBase64'] as String?;

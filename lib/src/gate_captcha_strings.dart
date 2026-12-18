@@ -76,6 +76,9 @@ class GateCaptchaStrings {
   /// Screen-reader label of the picture in the tap puzzles.
   final String tapPictureLabel;
 
+  /// Rotate: shown above the round picture.
+  final String rotateInstruction;
+
   const GateCaptchaStrings({
     required this.language,
     required this.checkboxLabel,
@@ -105,6 +108,7 @@ class GateCaptchaStrings {
     this.lineYouAre = 'You are',
     this.lineInstruction = 'Tap the square that wins.',
     this.tapPictureLabel = "Puzzle picture. If you can't tap it, use \"Can't do this puzzle?\" below.",
+    this.rotateInstruction = 'Turn the picture until it is upright.',
   });
 
   static const en = GateCaptchaStrings(
@@ -157,6 +161,7 @@ class GateCaptchaStrings {
     clickInstruction: '请按以下顺序点击图标：',
     lineYouAre: '你是',
     lineInstruction: '点击能连成一线的格子。',
+    rotateInstruction: '拖动滑块，把图片转正。',
     tapPictureLabel: '拼图图片。如无法点击，请使用下方的“无法完成拼图？”。',
   );
 
@@ -188,6 +193,7 @@ class GateCaptchaStrings {
     clickInstruction: '請按以下順序點擊圖示：',
     lineYouAre: '你是',
     lineInstruction: '點擊能連成一線的格子。',
+    rotateInstruction: '拖動滑塊，把圖片轉正。',
     tapPictureLabel: '拼圖圖片。如無法點擊，請使用下方的「無法完成拼圖？」。',
   );
 
@@ -219,6 +225,7 @@ class GateCaptchaStrings {
     clickInstruction: 'แตะไอคอนตามลำดับนี้:',
     lineYouAre: 'คุณคือ',
     lineInstruction: 'แตะช่องที่ทำให้ชนะ',
+    rotateInstruction: 'หมุนรูปภาพจนกว่าจะตั้งตรง',
     tapPictureLabel: 'ภาพปริศนา หากแตะไม่ได้ ให้ใช้ "ทำภาพต่อนี้ไม่ได้ใช่ไหม" ด้านล่าง',
   );
 
@@ -250,6 +257,7 @@ class GateCaptchaStrings {
     clickInstruction: 'Chạm các biểu tượng theo thứ tự này:',
     lineYouAre: 'Bạn là',
     lineInstruction: 'Chạm vào ô giúp bạn thắng.',
+    rotateInstruction: 'Xoay hình cho đến khi hình đứng thẳng.',
     tapPictureLabel: 'Hình ghép. Nếu không chạm được, hãy dùng "Không làm được ghép hình?" bên dưới.',
   );
 
@@ -328,6 +336,7 @@ class GateCaptchaStrings {
     String? lineYouAre,
     String? lineInstruction,
     String? tapPictureLabel,
+    String? rotateInstruction,
   }) =>
       GateCaptchaStrings(
         language: language,
@@ -358,6 +367,7 @@ class GateCaptchaStrings {
         lineYouAre: lineYouAre ?? this.lineYouAre,
         lineInstruction: lineInstruction ?? this.lineInstruction,
         tapPictureLabel: tapPictureLabel ?? this.tapPictureLabel,
+        rotateInstruction: rotateInstruction ?? this.rotateInstruction,
       );
 }
 

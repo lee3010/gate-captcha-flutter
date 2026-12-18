@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -248,7 +250,8 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
     }
   }
 
-  double _canvasOffsetRange(PuzzleChallenge c) => (c.canvasWidth - c.pieceWidth).toDouble();
+  /// The slider's answer at the far end: the piece's travel, or for Rotate a full turn (degrees).
+  double _canvasOffsetRange(PuzzleChallenge c) => c.isRotate ? 360 : (c.canvasWidth - c.pieceWidth).toDouble();
 
   void _onDragStart(DragStartDetails details) {
     if (_verifying || _trackState != SliderTrackState.idle) return;
@@ -455,7 +458,8 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
       builder: (context, constraints) {
         final displayWidth = constraints.maxWidth;
         final scale = displayWidth / challenge.canvasWidth;
-        final displayHeight = challenge.canvasHeight * scale;
+        // Rotate's round picture sits in the same 2:1 frame as the slide puzzle.
+        final displayHeight = challenge.isRotate ? displayWidth / 2 : challenge.canvasHeight * scale;
         final displayPieceWidth = challenge.pieceWidth * scale;
         final displayPieceHeight = challenge.pieceHeight * scale;
         final pieceLeft = _progress * (displayWidth - displayPieceWidth);
@@ -471,23 +475,43 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
                 height: displayHeight,
                 child: Stack(
                   children: [
-                    Image.memory(
-                      challenge.backgroundImage,
-                      width: displayWidth,
-                      height: displayHeight,
-                      fit: BoxFit.fill,
-                      gaplessPlayback: true,
-                    ),
-                    Positioned(
-                      left: pieceLeft,
-                      top: pieceTop,
-                      child: Image.memory(
-                        challenge.pieceImage,
-                        width: displayPieceWidth,
-                        height: displayPieceHeight,
+                    if (challenge.isRotate)
+                      Positioned.fill(
+                        child: ColoredBox(
+                          color: _theme.trackBackground,
+                          child: Center(
+                            child: Transform.rotate(
+                              angle: _progress * 2 * math.pi,
+                              child: Image.memory(
+                                challenge.backgroundImage,
+                                width: displayHeight - 16,
+                                height: displayHeight - 16,
+                                gaplessPlayback: true,
+                                semanticLabel: strings.rotateInstruction,
+                              ),
+                            ),
+                          ),
+                        ),
+                      )
+                    else
+                      Image.memory(
+                        challenge.backgroundImage,
+                        width: displayWidth,
+                        height: displayHeight,
+                        fit: BoxFit.fill,
                         gaplessPlayback: true,
                       ),
-                    ),
+                    if (!challenge.isRotate)
+                      Positioned(
+                        left: pieceLeft,
+                        top: pieceTop,
+                        child: Image.memory(
+                          challenge.pieceImage,
+                          width: displayPieceWidth,
+                          height: displayPieceHeight,
+                          gaplessPlayback: true,
+                        ),
+                      ),
                     Positioned(
                       left: 0,
                       right: 0,

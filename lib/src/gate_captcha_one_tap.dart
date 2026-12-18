@@ -229,7 +229,8 @@ Future<String?> showGateCaptchaPuzzle(
                     ? const SizedBox(height: 6)
                     : Padding(
                         padding: const EdgeInsets.only(right: 8, bottom: 14),
-                        child: Text(message ?? texts.puzzleMessage, style: Theme.of(dialogContext).textTheme.bodySmall),
+                        child: Text(shown.isRotate ? texts.rotateInstruction : message ?? texts.puzzleMessage,
+                            style: Theme.of(dialogContext).textTheme.bodySmall),
                       ),
               ),
               Padding(

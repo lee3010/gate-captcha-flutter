@@ -94,7 +94,7 @@ void main() {
     });
     expect(slide.type, 'slide');
     expect(slide.isTap, isFalse);
-    expect(gateCaptchaPuzzleTypes, ['slide', 'click', 'line']);
+    expect(gateCaptchaPuzzleTypes, ['slide', 'click', 'line', 'rotate']);
   });
 
   testWidgets('Win the line: one tap is sent in canvas pixels', (tester) async {
