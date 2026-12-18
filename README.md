@@ -15,7 +15,7 @@ dependencies:
   gate_captcha_flutter:
     git:
       url: https://github.com/lee3010/gate-captcha-flutter.git
-      ref: v0.7.0
+      ref: v0.7.1
 ```
 
 Flutter 3.22 or newer. Android, iOS, web and desktop. Since 0.7.0 it is a plugin with a

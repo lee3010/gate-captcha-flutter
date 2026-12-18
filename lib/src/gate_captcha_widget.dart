@@ -149,6 +149,7 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
   SliderTrackState _trackState = SliderTrackState.idle;
   DateTime? _dragStartTime;
   final List<DragPoint> _dragTrail = [];
+  double _dragStartY = 0;
 
   /// Tap puzzles: the taps so far and when the puzzle appeared.
   final List<TapPoint> _taps = [];
@@ -252,9 +253,10 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
   void _onDragStart(DragStartDetails details) {
     if (_verifying || _trackState != SliderTrackState.idle) return;
     _dragStartTime = DateTime.now();
+    _dragStartY = details.globalPosition.dy;
     _dragTrail
       ..clear()
-      ..add(const DragPoint(0, 0));
+      ..add(const DragPoint(0, 0, 0));
   }
 
   void _onDragUpdate(DragUpdateDetails details, double trackWidth) {
@@ -264,7 +266,7 @@ class GateCaptchaWidgetState extends State<GateCaptchaWidget> {
     final canvasX = next * _canvasOffsetRange(_challenge!);
     final elapsedMs = DateTime.now().difference(_dragStartTime!).inMilliseconds.toDouble();
     setState(() => _progress = next);
-    _dragTrail.add(DragPoint(canvasX, elapsedMs));
+    _dragTrail.add(DragPoint(canvasX, elapsedMs, details.globalPosition.dy - _dragStartY));
   }
 
   Future<void> _onDragEnd(DragEndDetails details) => _submit();

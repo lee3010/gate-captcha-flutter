@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1
+
+- The slider drag sends its vertical wobble (`DragPoint.y`), which GateCaptcha uses to
+  tell a hand from a script. Keyboard moves send none, as before.
+
 ## 0.7.0
 
 - App attestation, like Firebase App Check: when the key's App attestation is on,

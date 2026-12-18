@@ -95,9 +95,13 @@ class DragPoint {
   final double x;
   final double t;
 
-  const DragPoint(this.x, this.t);
+  /// Pixels up or down from where the drag started (a hand wobbles; a
+  /// script slides along a flat line). Null for keyboard moves.
+  final double? y;
 
-  Map<String, dynamic> toJson() => {'x': x, 't': t};
+  const DragPoint(this.x, this.t, [this.y]);
+
+  Map<String, dynamic> toJson() => {'x': x, 't': t, if (y != null) 'y': y};
 }
 
 class PuzzleVerifyResult {
