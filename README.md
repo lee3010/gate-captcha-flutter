@@ -107,7 +107,7 @@ never counted or locked out. Never ship them in a release build.
 `GateCaptchaWidget(...)` draws the puzzle inline, and `showGateCaptchaPuzzle(...)` opens it
 in a dialog. Both take the same `captchaId`, `baseUrl`, `transport` and language options.
 
-Which puzzle appears is set per key in the GateCaptcha console (Key settings, Puzzles): an
+Which puzzle appears is set per key in the GateCaptcha console (Key settings, Challenges): an
 adaptive mix that moves to harder puzzles after repeated failures, or one puzzle only. The
 SDK draws all three:
 
